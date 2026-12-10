@@ -53,7 +53,7 @@ Commit messages follow [Conventional Commits 1.0](https://www.conventionalcommit
 | `chore`    | Anything else that changes nothing that ships                                         |
 | `revert`   | Reverting an earlier commit                                                           |
 
-When you tag a release, the commits since the previous tag decide its number: a breaking change bumps the major version, otherwise a `feat` bumps the minor, otherwise the patch.
+When you publish a release, the commits since the previous tag decide its number: a breaking change bumps the major version, otherwise a `feat` bumps the minor, otherwise the patch.
 
 ### Scopes
 
