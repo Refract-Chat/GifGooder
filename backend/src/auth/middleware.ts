@@ -1,7 +1,7 @@
-import type { RequestHandler } from 'express';
-import { ForbiddenError, UnauthorizedError, UnavailableError } from '../errors.js';
-import type { JwtService, Role } from './jwt.js';
-import type { TokenStore } from './tokenStore.js';
+import type { RequestHandler } from "express";
+import { ForbiddenError, UnauthorizedError, UnavailableError } from "../errors.js";
+import type { JwtService, Role } from "./jwt.js";
+import type { TokenStore } from "./tokenStore.js";
 
 export interface AuthContext {
   jti: string;
@@ -24,28 +24,28 @@ const RANK: Record<Role, number> = { user: 1, admin: 2 };
 /** Require a valid, unrevoked bearer token. Fails closed with 503 if Redis is unreachable. */
 export function authenticate(jwt: JwtService, tokens: TokenStore): RequestHandler {
   return async (req, res, next) => {
-    const header = req.headers.authorization ?? '';
+    const header = req.headers.authorization ?? "";
     const match = /^Bearer\s+(\S+)$/i.exec(header);
     if (!match) {
-      res.setHeader('WWW-Authenticate', 'Bearer');
+      res.setHeader("WWW-Authenticate", "Bearer");
       throw new UnauthorizedError();
     }
     let claims;
     try {
       claims = await jwt.verify(match[1]!);
     } catch (err) {
-      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+      res.setHeader("WWW-Authenticate", 'Bearer error="invalid_token"');
       throw err;
     }
     let record;
     try {
       record = await tokens.get(claims.jti);
     } catch {
-      throw new UnavailableError('Token store unavailable');
+      throw new UnavailableError("Token store unavailable");
     }
     if (!record) {
-      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
-      throw new UnauthorizedError('Token has been revoked or has expired');
+      res.setHeader("WWW-Authenticate", 'Bearer error="invalid_token"');
+      throw new UnauthorizedError("Token has been revoked or has expired");
     }
     req.auth = { jti: claims.jti, sub: claims.sub, role: claims.role, exp: claims.exp };
     next();

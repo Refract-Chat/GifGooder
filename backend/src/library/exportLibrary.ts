@@ -1,7 +1,7 @@
-import { ZipArchive, type ZipEntryData } from 'archiver';
-import type { Readable } from 'node:stream';
-import type { DiskStore } from '../catalog/diskStore.js';
-import { libraryManifestSchema, portableMediaMetaSchema } from '../catalog/schema.js';
+import { ZipArchive, type ZipEntryData } from "archiver";
+import type { Readable } from "node:stream";
+import type { DiskStore } from "../catalog/diskStore.js";
+import { libraryManifestSchema, portableMediaMetaSchema } from "../catalog/schema.js";
 
 interface SnapshotItem {
   pack: string;
@@ -35,14 +35,13 @@ export async function snapshotLibrary(store: DiskStore, packIds: string[] = []):
   const items = scan.items.filter((m) => wanted(m.pack));
   return {
     manifestJson:
-      JSON.stringify(libraryManifestSchema.parse({ schema: 2, exportedAt: new Date().toISOString(), count: items.length }), null, 2) +
-      '\n',
-    packs: packs.map((p) => ({ id: p.id, json: JSON.stringify(p, null, 2) + '\n' })),
+      JSON.stringify(libraryManifestSchema.parse({ schema: 2, exportedAt: new Date().toISOString(), count: items.length }), null, 2) + "\n",
+    packs: packs.map((p) => ({ id: p.id, json: JSON.stringify(p, null, 2) + "\n" })),
     items: items.map((meta) => ({
       pack: meta.pack,
       name: meta.name,
       // Parsing with the portable schema drops the instance-local guid.
-      json: JSON.stringify(portableMediaMetaSchema.parse(meta), null, 2) + '\n',
+      json: JSON.stringify(portableMediaMetaSchema.parse(meta), null, 2) + "\n",
       mediaPath: store.mediaPath(meta.pack, `${meta.name}.webp`),
       thumbPath: store.mediaPath(meta.pack, `${meta.name}.thumb.webp`),
     })),
@@ -55,7 +54,7 @@ export async function snapshotLibrary(store: DiskStore, packIds: string[] = []):
  */
 export function zipSnapshot(snapshot: LibrarySnapshot): Readable {
   const archive = new ZipArchive({ zlib: { level: 6 } });
-  archive.append(snapshot.manifestJson, { name: 'library.json' });
+  archive.append(snapshot.manifestJson, { name: "library.json" });
   for (const pack of snapshot.packs) {
     archive.append(pack.json, { name: `media/${pack.id}/pack.json` });
   }

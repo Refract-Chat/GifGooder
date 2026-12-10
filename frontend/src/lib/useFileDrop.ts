@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 /** Window-wide file drop target. Returns whether a file drag is currently over the page. */
 export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void): boolean {
@@ -9,7 +9,7 @@ export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void):
 
   useEffect(() => {
     if (!enabled) return;
-    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -19,7 +19,7 @@ export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void):
     const over = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault(); // required for the drop event to fire
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     };
     const leave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -35,15 +35,15 @@ export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void):
       if (files.length) handler.current(files);
     };
 
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragover', over);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('drop', drop);
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
     return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('drop', drop);
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
       depth.current = 0;
       setDragging(false);
     };

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { ApiError, api } from '../api/client';
-import type { SubmissionInfo } from '../api/types';
-import { PackSelect } from '../components/PackSelect';
-import { TermsInput } from '../components/TermsInput';
-import { formatBytes } from '../lib/format';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { ApiError, api } from "../api/client";
+import type { SubmissionInfo } from "../api/types";
+import { PackSelect } from "../components/PackSelect";
+import { TermsInput } from "../components/TermsInput";
+import { formatBytes } from "../lib/format";
 
-type Phase = 'form' | 'sending' | 'done';
+type Phase = "form" | "sending" | "done";
 
-const ACCEPT = 'image/gif,image/webp,image/png,image/jpeg';
+const ACCEPT = "image/gif,image/webp,image/png,image/jpeg";
 
 /** The public face of the site: anyone can suggest a GIF. It goes to a review queue, never straight to the library. */
 export default function SubmitPage() {
@@ -15,17 +15,17 @@ export default function SubmitPage() {
   const [infoFailed, setInfoFailed] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
-  const [pack, setPack] = useState('');
+  const [title, setTitle] = useState("");
+  const [pack, setPack] = useState("");
   const [terms, setTerms] = useState<string[]>([]);
-  const [description, setDescription] = useState('');
-  const [phase, setPhase] = useState<Phase>('form');
+  const [description, setDescription] = useState("");
+  const [phase, setPhase] = useState<Phase>("form");
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.title = 'Submit a GIF · gifgooder';
+    document.title = "Submit a GIF · gifgooder";
     api.submissionInfo().then(setInfo, () => setInfoFailed(true));
   }, []);
 
@@ -40,7 +40,7 @@ export default function SubmitPage() {
   const choose = (f: File | undefined) => {
     if (!f) return;
     setError(null);
-    if (!f.type.startsWith('image/')) return setError('That file is not an image. Choose a GIF, WebP, PNG or JPEG.');
+    if (!f.type.startsWith("image/")) return setError("That file is not an image. Choose a GIF, WebP, PNG or JPEG.");
     if (info && f.size > info.maxBytes) return setError(`That file is ${formatBytes(f.size)}; the limit is ${formatBytes(info.maxBytes)}.`);
     setFile(f);
   };
@@ -53,25 +53,25 @@ export default function SubmitPage() {
 
   const reset = () => {
     setFile(null);
-    setTitle('');
-    setPack('');
+    setTitle("");
+    setPack("");
     setTerms([]);
-    setDescription('');
+    setDescription("");
     setError(null);
-    setPhase('form');
+    setPhase("form");
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!file) return;
-    setPhase('sending');
+    setPhase("sending");
     setError(null);
     try {
       await api.submit({ name: title, description, terms, pack }, file);
-      setPhase('done');
+      setPhase("done");
     } catch (err) {
-      setPhase('form');
-      setError(err instanceof ApiError || err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      setPhase("form");
+      setError(err instanceof ApiError || err instanceof Error ? err.message : "Something went wrong. Please try again.");
     }
   };
 
@@ -91,7 +91,7 @@ export default function SubmitPage() {
     );
   }
 
-  if (phase === 'done') {
+  if (phase === "done") {
     return (
       <Shell>
         <div className="public-done">
@@ -107,19 +107,18 @@ export default function SubmitPage() {
     );
   }
 
-  const busy = phase === 'sending';
+  const busy = phase === "sending";
   return (
     <Shell>
       <form onSubmit={submit} className="public-form">
         <div
-          className={`dropzone${over ? ' dropzone-over' : ''}${file ? ' dropzone-filled' : ''}`}
+          className={`dropzone${over ? " dropzone-over" : ""}${file ? " dropzone-filled" : ""}`}
           onDragOver={(e) => {
             e.preventDefault();
             setOver(true);
           }}
           onDragLeave={() => setOver(false)}
-          onDrop={onDrop}
-        >
+          onDrop={onDrop}>
           {file && preview ? (
             <>
               <img src={preview} alt="Preview of your upload" className="dropzone-preview" />
@@ -144,7 +143,7 @@ export default function SubmitPage() {
             hidden
             onChange={(e) => {
               choose(e.target.files?.[0]);
-              e.target.value = '';
+              e.target.value = "";
             }}
           />
         </div>
@@ -195,7 +194,7 @@ export default function SubmitPage() {
           </p>
         )}
         <button className="btn btn-primary public-submit" disabled={!file || busy}>
-          {busy ? 'Sending…' : 'Submit for review'}
+          {busy ? "Sending…" : "Submit for review"}
         </button>
         <p className="muted small">Submissions are reviewed before they appear. Don't upload anything you don't have the right to share.</p>
       </form>

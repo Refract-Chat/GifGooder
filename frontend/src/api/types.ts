@@ -1,6 +1,6 @@
 // Mirrors the backend's API responses (backend/src/catalog/schema.ts).
 
-export type Role = 'user' | 'admin';
+export type Role = "user" | "admin";
 
 export interface Me {
   sub: string;
@@ -27,7 +27,7 @@ export interface MediaItem {
   description: string;
   terms: string[];
   /** width/height are per frame, so they are the size to lay the image out at. */
-  media: { url: string; width: number; height: number; frames: number; durationMs: number; bytes: number; format: 'webp' };
+  media: { url: string; width: number; height: number; frames: number; durationMs: number; bytes: number; format: "webp" };
   thumb: { url: string; width: number; height: number };
   createdAt: string;
   updatedAt: string;

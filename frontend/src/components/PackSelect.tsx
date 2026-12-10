@@ -20,7 +20,7 @@ export function PackSelect({
       {packs.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}
-          {p.nsfw ? ' (NSFW)' : ''}
+          {p.nsfw ? " (NSFW)" : ""}
         </option>
       ))}
     </select>

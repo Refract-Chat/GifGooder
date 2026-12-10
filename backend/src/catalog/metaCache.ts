@@ -1,5 +1,5 @@
-import { KEYS, type RedisClient } from '../redis.js';
-import type { MediaRecord } from './schema.js';
+import { KEYS, type RedisClient } from "../redis.js";
+import type { MediaRecord } from "./schema.js";
 
 const CHUNK = 500;
 
@@ -40,7 +40,7 @@ export class MetaCache {
     await this.putMediaMany([r]);
   }
 
-  async removeMedia(r: Pick<MediaRecord, 'guid' | 'pack' | 'name'>): Promise<void> {
+  async removeMedia(r: Pick<MediaRecord, "guid" | "pack" | "name">): Promise<void> {
     await this.redis.pipeline().hdel(KEYS.media, r.guid).hdel(KEYS.ref, refKey(r)).exec();
   }
 
@@ -64,4 +64,4 @@ export class MetaCache {
   }
 }
 
-const refKey = (r: Pick<MediaRecord, 'pack' | 'name'>) => `${r.pack}/${r.name}`;
+const refKey = (r: Pick<MediaRecord, "pack" | "name">) => `${r.pack}/${r.name}`;

@@ -1,18 +1,18 @@
-import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
-import { Router } from 'express';
-import multer from 'multer';
-import { requireRole } from '../auth/middleware.js';
-import type { Catalog } from '../catalog/catalog.js';
-import type { DiskStore } from '../catalog/diskStore.js';
-import { exportQuery } from '../catalog/schema.js';
-import { ValidationError } from '../errors.js';
-import { parse } from '../http.js';
-import { stageLibraryFromZip, type ImportLimits } from '../library/importLibrary.js';
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
+import { Router } from "express";
+import multer from "multer";
+import { requireRole } from "../auth/middleware.js";
+import type { Catalog } from "../catalog/catalog.js";
+import type { DiskStore } from "../catalog/diskStore.js";
+import { exportQuery } from "../catalog/schema.js";
+import { ValidationError } from "../errors.js";
+import { parse } from "../http.js";
+import { stageLibraryFromZip, type ImportLimits } from "../library/importLibrary.js";
 
 /** Applied per route (before any body parsing) so unknown paths still 404 for non-admins. */
-const admin = requireRole('admin');
+const admin = requireRole("admin");
 
 export interface LibraryRouteDeps {
   catalog: Catalog;
@@ -36,10 +36,10 @@ export function libraryRoutes(deps: LibraryRouteDeps): Router {
 
   const r = Router();
 
-  r.post('/library/import', admin, upload.single('file'), async (req, res) => {
+  r.post("/library/import", admin, upload.single("file"), async (req, res) => {
     const file = req.file;
     if (!file) throw new ValidationError('Multipart field "file" is required');
-    const overwrite = req.query.overwrite === 'true';
+    const overwrite = req.query.overwrite === "true";
     let stageDir: string | undefined;
     let result;
     try {
@@ -53,12 +53,12 @@ export function libraryRoutes(deps: LibraryRouteDeps): Router {
     res.status(201).json(result);
   });
 
-  r.get('/library/export', admin, async (req, res) => {
+  r.get("/library/export", admin, async (req, res) => {
     const { pack } = parse(exportQuery, req.query);
     const zip = await catalog.exportLibrary(pack);
     const stamp = new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="gifgooder-library-${stamp}.zip"`);
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="gifgooder-library-${stamp}.zip"`);
     try {
       await pipeline(zip, res);
     } catch {

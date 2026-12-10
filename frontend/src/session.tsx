@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, configureAuth } from './api/client';
-import type { Me } from './api/types';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, configureAuth } from "./api/client";
+import type { Me } from "./api/types";
 
-const KEY = 'gifgooder.token';
+const KEY = "gifgooder.token";
 
 const readStored = () => {
   try {
@@ -21,7 +21,7 @@ const writeStored = (v: string | null) => {
 };
 
 interface Session {
-  status: 'checking' | 'anonymous' | 'ready';
+  status: "checking" | "anonymous" | "ready";
   me: Me | null;
   isAdmin: boolean;
   /** Verify a pasted JWT against the server and, if valid, start the session. Throws on failure. */
@@ -32,14 +32,14 @@ interface Session {
 const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<Session['status']>('checking');
+  const [status, setStatus] = useState<Session["status"]>("checking");
   const [me, setMe] = useState<Me | null>(null);
 
   const logout = useCallback(() => {
     configureAuth(null);
     writeStored(null);
     setMe(null);
-    setStatus('anonymous');
+    setStatus("anonymous");
   }, []);
 
   const login = useCallback(
@@ -50,7 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         writeStored(token.trim());
         configureAuth(token.trim(), logout); // from now on a 401 ends the session
         setMe(who);
-        setStatus('ready');
+        setStatus("ready");
       } catch (err) {
         configureAuth(null);
         throw err;
@@ -61,22 +61,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = readStored();
-    if (!stored) return setStatus('anonymous');
+    if (!stored) return setStatus("anonymous");
     login(stored).catch(() => {
       writeStored(null);
-      setStatus('anonymous');
+      setStatus("anonymous");
     });
   }, [login]);
 
-  const value = useMemo<Session>(
-    () => ({ status, me, isAdmin: me?.role === 'admin', login, logout }),
-    [status, me, login, logout],
-  );
+  const value = useMemo<Session>(() => ({ status, me, isAdmin: me?.role === "admin", login, logout }), [status, me, login, logout]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useSession(): Session {
   const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useSession outside SessionProvider');
+  if (!ctx) throw new Error("useSession outside SessionProvider");
   return ctx;
 }

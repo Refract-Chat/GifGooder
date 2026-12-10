@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { ApiError } from '../api/client';
-import { useSession } from '../session';
+import { useState, type FormEvent } from "react";
+import { ApiError } from "../api/client";
+import { useSession } from "../session";
 
 export function Login() {
   const { login } = useSession();
-  const [token, setToken] = useState('');
+  const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -17,10 +17,10 @@ export function Login() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? 'That token was not accepted. It may be invalid, expired or revoked.'
+          ? "That token was not accepted. It may be invalid, expired or revoked."
           : err instanceof Error
             ? err.message
-            : 'Sign-in failed',
+            : "Sign-in failed",
       );
     } finally {
       setBusy(false);
@@ -49,7 +49,7 @@ export function Login() {
           </p>
         )}
         <button className="btn btn-primary" disabled={busy || !token.trim()}>
-          {busy ? 'Checking…' : 'Sign in'}
+          {busy ? "Checking…" : "Sign in"}
         </button>
         <p className="muted small">
           Issue one on the server with <code>yarn token:issue --role admin --sub you</code>.

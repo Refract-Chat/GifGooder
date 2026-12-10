@@ -1,19 +1,18 @@
-import { useState } from 'react';
-import type { MediaItem } from '../api/types';
+import { useState } from "react";
+import type { MediaItem } from "../api/types";
 
 function Card({ item, selected, onSelect }: { item: MediaItem; selected: boolean; onSelect: () => void }) {
   // Show the cheap still by default; swap to the animation only while hovered/focused.
   const [live, setLive] = useState(false);
   return (
     <button
-      className={`card${selected ? ' card-selected' : ''}`}
+      className={`card${selected ? " card-selected" : ""}`}
       onClick={onSelect}
       onMouseEnter={() => setLive(true)}
       onMouseLeave={() => setLive(false)}
       onFocus={() => setLive(true)}
       onBlur={() => setLive(false)}
-      title={item.description || item.name}
-    >
+      title={item.description || item.name}>
       <span className="card-img">
         <img
           src={live || selected ? item.media.url : item.thumb.url}
@@ -28,7 +27,7 @@ function Card({ item, selected, onSelect }: { item: MediaItem; selected: boolean
       <span className="card-name">{item.name}</span>
       <span className="card-pack">
         {item.media.width}×{item.media.height}
-        {item.media.frames > 1 ? ` · ${item.media.frames}f` : ''}
+        {item.media.frames > 1 ? ` · ${item.media.frames}f` : ""}
       </span>
     </button>
   );

@@ -1,6 +1,6 @@
-import type { RequestHandler } from 'express';
-import { TooManyRequestsError } from './errors.js';
-import { KEYS, type RedisClient } from './redis.js';
+import type { RequestHandler } from "express";
+import { TooManyRequestsError } from "./errors.js";
+import { KEYS, type RedisClient } from "./redis.js";
 
 export interface RateLimitOptions {
   /** Namespaces the counters, e.g. "submit". */
@@ -25,10 +25,10 @@ export function rateLimit(redis: RedisClient, opts: RateLimitOptions): RequestHa
       await redis.expire(key, opts.windowSeconds);
       ttl = opts.windowSeconds;
     }
-    res.setHeader('RateLimit-Limit', String(opts.limit));
-    res.setHeader('RateLimit-Remaining', String(Math.max(0, opts.limit - count)));
+    res.setHeader("RateLimit-Limit", String(opts.limit));
+    res.setHeader("RateLimit-Remaining", String(Math.max(0, opts.limit - count)));
     if (count > opts.limit) {
-      res.setHeader('Retry-After', String(ttl));
+      res.setHeader("Retry-After", String(ttl));
       throw new TooManyRequestsError(`Too many submissions from your network. Try again in ${Math.ceil(ttl / 60)} minute(s).`);
     }
     next();

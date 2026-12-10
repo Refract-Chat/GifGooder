@@ -5,7 +5,8 @@
 #   tag vX.Y.Z (through release.yml)        every check
 #
 # backend/ and frontend/ are independent projects with their own lockfiles, so they are checked in
-# parallel. A change under .github/ counts as touching everything.
+# parallel. A change under .github/ counts as touching everything. The formatting check covers the
+# whole repository, so it always runs.
 name: CI
 
 on:
@@ -53,6 +54,20 @@ jobs:
 
   # The node checks run in the production image's family (node:24-bookworm-slim), so what is tested
   # is what ships. The code still supports Node 22.12+ (engines in each package.json).
+
+  # FORMATTING (Prettier, from the root package.json and .prettierrc.json)
+
+  format:
+    name: "format: prettier"
+    runs-on: ubuntu-latest
+    container: node:24-bookworm-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: .
+      - run: yarn format:check
 
   # BACKEND
 

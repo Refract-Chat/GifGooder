@@ -1,8 +1,8 @@
-import { jwtVerify, SignJWT } from 'jose';
-import { z } from 'zod';
-import { UnauthorizedError } from '../errors.js';
+import { jwtVerify, SignJWT } from "jose";
+import { z } from "zod";
+import { UnauthorizedError } from "../errors.js";
 
-export type Role = 'user' | 'admin';
+export type Role = "user" | "admin";
 
 export interface TokenClaims {
   jti: string;
@@ -15,12 +15,12 @@ export interface TokenClaims {
 const claimsSchema = z.object({
   jti: z.string().min(1),
   sub: z.string().min(1),
-  role: z.enum(['user', 'admin']),
+  role: z.enum(["user", "admin"]),
   iat: z.number().int(),
   exp: z.number().int().optional(),
 });
 
-const ALG = 'HS256';
+const ALG = "HS256";
 
 export class JwtService {
   private readonly key: Uint8Array;

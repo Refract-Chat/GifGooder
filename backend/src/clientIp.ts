@@ -1,7 +1,7 @@
-import type { IncomingMessage } from 'node:http';
-import { isIP } from 'node:net';
-import type { RequestHandler } from 'express';
-import proxyaddr from 'proxy-addr';
+import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
+import type { RequestHandler } from "express";
+import proxyaddr from "proxy-addr";
 
 export interface TrustProxyConfig {
   /** Master switch. Off: proxy headers are never read, whoever sends them. */
@@ -23,7 +23,7 @@ declare global {
 }
 
 /** One key per client: drop the IPv4-in-IPv6 prefix so "::ffff:1.2.3.4" and "1.2.3.4" are the same client. */
-const normalize = (ip: string | undefined): string => (ip ?? 'unknown').replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1');
+const normalize = (ip: string | undefined): string => (ip ?? "unknown").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, "$1");
 
 /** Throws on an address or CIDR that can't be parsed, so a typo fails at startup rather than silently trusting nothing. */
 export function validateTrustedIps(ips: string[]): void {
@@ -46,9 +46,9 @@ export function createClientIpResolver(cfg: TrustProxyConfig): (req: IncomingMes
 
   return (req) => {
     const raw = req.headers[header];
-    const value = Array.isArray(raw) ? raw.join(',') : raw;
+    const value = Array.isArray(raw) ? raw.join(",") : raw;
     // proxy-addr reads X-Forwarded-For from a request; present our configured header as that.
-    const view = { connection: req.socket, socket: req.socket, headers: { 'x-forwarded-for': value } } as unknown as IncomingMessage;
+    const view = { connection: req.socket, socket: req.socket, headers: { "x-forwarded-for": value } } as unknown as IncomingMessage;
     const resolved = normalize(proxyaddr(view, trust));
     return isIP(resolved) ? resolved : peer(req);
   };

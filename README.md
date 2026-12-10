@@ -16,7 +16,7 @@ frontend/   Vite + React: the public submit page (/) and the admin app (/admin)
 docker/     Dockerfile, the production compose file, and the production config (.env) and data (data/)
 ```
 
-`backend/` and `frontend/` are independent projects, each with its own `package.json` and `yarn.lock`. There is nothing to install or run at the repo root.
+`backend/` and `frontend/` are independent projects, each with its own `package.json` and `yarn.lock`. The repo root has its own small `package.json` too, but only for Prettier, which formats the whole repository.
 
 ## Local development
 
@@ -50,6 +50,10 @@ cd backend && yarn -s token:issue --role admin --sub you
 ```
 
 Other backend commands: `yarn test`, `yarn typecheck`, `yarn build`, and `yarn start` (runs the built backend, which also serves the UI when `frontend/` has been built with `yarn build`). The frontend has `yarn build` and `yarn typecheck`.
+
+Formatting is [Prettier](https://prettier.io), configured in [.prettierrc.json](.prettierrc.json) and run from the repo root over every file git tracks: `yarn install` once at the root, then `yarn format` to rewrite files, or `yarn format:check` to see what would change. CI fails on anything unformatted. Editors with a Prettier extension pick up the same config.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(api): …`); see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Docker (production)
 

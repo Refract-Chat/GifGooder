@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { KEYS, type RedisClient } from '../redis.js';
-import type { JwtService, Role, TokenClaims } from './jwt.js';
+import { randomUUID } from "node:crypto";
+import { KEYS, type RedisClient } from "../redis.js";
+import type { JwtService, Role, TokenClaims } from "./jwt.js";
 
 export interface TokenRecord {
   jti: string;
@@ -37,7 +37,7 @@ export class TokenStore {
     const token = await this.jwt.sign(claims);
 
     const pipeline = this.redis.pipeline();
-    if (opts.ttlSeconds) pipeline.set(KEYS.token(record.jti), JSON.stringify(record), 'EX', opts.ttlSeconds);
+    if (opts.ttlSeconds) pipeline.set(KEYS.token(record.jti), JSON.stringify(record), "EX", opts.ttlSeconds);
     else pipeline.set(KEYS.token(record.jti), JSON.stringify(record));
     pipeline.sadd(KEYS.tokens, record.jti);
     await pipeline.exec();

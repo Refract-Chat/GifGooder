@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { api } from '../api/client';
+import { useEffect, useState } from "react";
+import { api } from "../api/client";
 
 /**
  * An image that needs the bearer token (pending submissions are not public), so it is fetched
@@ -14,7 +14,7 @@ export function AuthImage({
   alt,
 }: {
   guid: string;
-  kind: 'media' | 'thumb';
+  kind: "media" | "thumb";
   width: number;
   height: number;
   alt: string;
@@ -44,7 +44,7 @@ export function AuthImage({
   if (src) return <img src={src} alt={alt} width={width} height={height} draggable={false} />;
   return (
     <span className="img-placeholder" style={{ aspectRatio: `${width} / ${height}` }} role="img" aria-label={alt}>
-      {failed ? '!' : ''}
+      {failed ? "!" : ""}
     </span>
   );
 }

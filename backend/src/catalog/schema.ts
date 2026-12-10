@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /** Media names: lowercase slug. Also what keeps file paths safe. */
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -12,23 +12,20 @@ export const MAX_DESCRIPTION_LENGTH = 1000;
 export function normalizeTerms(terms: readonly string[]): string[] {
   const seen = new Set<string>();
   for (const raw of terms) {
-    const t = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+    const t = raw.trim().toLowerCase().replace(/\s+/g, " ");
     if (t) seen.add(t);
   }
   return [...seen];
 }
 
-const termsField = z
-  .array(z.string().max(MAX_TERM_LENGTH))
-  .transform(normalizeTerms)
-  .pipe(z.array(z.string()).max(MAX_TERMS));
+const termsField = z.array(z.string().max(MAX_TERM_LENGTH)).transform(normalizeTerms).pipe(z.array(z.string()).max(MAX_TERMS));
 
 /** Form fields and query strings send terms as a JSON array or a comma separated string. */
 export function parseTermsInput(raw: unknown): string[] {
-  if (raw === undefined || raw === null || raw === '') return [];
+  if (raw === undefined || raw === null || raw === "") return [];
   if (Array.isArray(raw)) return raw.map(String);
   const s = String(raw).trim();
-  if (s.startsWith('[')) {
+  if (s.startsWith("[")) {
     try {
       const v = JSON.parse(s);
       if (Array.isArray(v)) return v.map(String);
@@ -36,19 +33,19 @@ export function parseTermsInput(raw: unknown): string[] {
       /* fall through to comma split */
     }
   }
-  return s.split(',');
+  return s.split(",");
 }
 
 const isoDate = z.string().datetime({ offset: true });
 
 /** A pack id in a request body: optional, and an empty string (a blank form field) also means "not given". */
-const optionalSlug = z.union([slug, z.literal('')]).optional();
+const optionalSlug = z.union([slug, z.literal("")]).optional();
 
 /** Query and form lists: repeated params and comma separated values both work. Unknown ids simply match nothing. */
 export function parseListInput(raw: unknown): string[] {
   const parts = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
   return parts
-    .flatMap((p) => String(p).split(','))
+    .flatMap((p) => String(p).split(","))
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -82,7 +79,7 @@ export type LibraryManifest = z.infer<typeof libraryManifestSchema>;
 /** The portable part of a media item's metadata: what goes into an export zip. */
 export const portableMediaMetaSchema = z.object({
   name: slug,
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   terms: termsField.default([]),
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -113,7 +110,7 @@ export const packInfoSchema = z.object({
   schema: z.literal(1),
   id: slug,
   name: z.string().trim().min(1).max(100),
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   nsfw: z.boolean().default(false),
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -123,7 +120,7 @@ export type PackInfo = z.infer<typeof packInfoSchema>;
 /** Metadata for a pack that has none on disk yet. */
 export function newPackInfo(id: string, nsfw = false): PackInfo {
   const ts = new Date().toISOString();
-  return { schema: 1, id, name: id, description: '', nsfw, createdAt: ts, updatedAt: ts };
+  return { schema: 1, id, name: id, description: "", nsfw, createdAt: ts, updatedAt: ts };
 }
 
 /** A pack as listed by the API: its metadata plus how many items it holds. */
@@ -138,9 +135,12 @@ export interface PackItem extends PackInfo {
  */
 export const submissionMetaSchema = z.object({
   guid: z.string().uuid(),
-  name: z.string().max(64).refine((v) => v === '' || SLUG_RE.test(v)),
-  pack: z.string().max(64).default(''),
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  name: z
+    .string()
+    .max(64)
+    .refine((v) => v === "" || SLUG_RE.test(v)),
+  pack: z.string().max(64).default(""),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   terms: termsField.default([]),
   createdAt: isoDate,
   ...technicalShape,
@@ -152,7 +152,7 @@ export type SubmissionMeta = z.infer<typeof submissionMetaSchema>;
 export const createPackInput = z.object({
   id: slug,
   name: z.string().trim().min(1).max(100),
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   nsfw: z.boolean().default(false),
 });
 export type CreatePackInput = z.infer<typeof createPackInput>;
@@ -164,16 +164,16 @@ export const updatePackInput = z
     nsfw: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Provide name, description and/or nsfw');
+  .refine((v) => Object.values(v).some((x) => x !== undefined), "Provide name, description and/or nsfw");
 export type UpdatePackInput = z.infer<typeof updatePackInput>;
 
 /** A media name. "pack" is taken: it is the pack metadata file's name inside each pack directory. */
-const itemName = slug.refine((v) => v !== 'pack', '"pack" is a reserved name');
+const itemName = slug.refine((v) => v !== "pack", '"pack" is a reserved name');
 
 export const createMediaInput = z.object({
   name: itemName,
   pack: optionalSlug,
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   terms: termsField.default([]),
 });
 export type CreateMediaInput = z.infer<typeof createMediaInput>;
@@ -185,14 +185,14 @@ export const updateMediaInput = z
     pack: slug,
   })
   .partial()
-  .refine((v) => v.description !== undefined || v.terms !== undefined || v.pack !== undefined, 'Provide description, terms and/or pack');
+  .refine((v) => v.description !== undefined || v.terms !== undefined || v.pack !== undefined, "Provide description, terms and/or pack");
 export type UpdateMediaInput = z.infer<typeof updateMediaInput>;
 
 /** What an anonymous visitor may supply. All of it is a suggestion for the reviewer. */
 export const submitInput = z.object({
-  name: z.string().trim().max(100).default(''),
+  name: z.string().trim().max(100).default(""),
   pack: z.string().trim().max(64).optional(),
-  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).default(""),
   terms: termsField.default([]),
 });
 export type SubmitInput = z.infer<typeof submitInput>;
@@ -201,19 +201,19 @@ export type SubmitInput = z.infer<typeof submitInput>;
 export const approveInput = z.object({
   name: itemName,
   pack: optionalSlug,
-  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   terms: termsField.default([]),
 });
 export type ApproveInput = z.infer<typeof approveInput>;
 
 /** `include_nsfw` is off unless asked for. Anything other than these four values is rejected. */
 const boolParam = z
-  .enum(['true', 'false', '1', '0'])
-  .default('false')
-  .transform((v) => v === 'true' || v === '1');
+  .enum(["true", "false", "1", "0"])
+  .default("false")
+  .transform((v) => v === "true" || v === "1");
 
 export const searchQuery = z.object({
-  q: z.string().trim().max(200).default(''),
+  q: z.string().trim().max(200).default(""),
   limit: z.coerce.number().int().min(1).max(50).default(25),
   pos: z.coerce.number().int().min(0).default(0),
   include_nsfw: boolParam,
@@ -234,7 +234,7 @@ export interface MediaItem {
   pack: string;
   description: string;
   terms: string[];
-  media: { url: string; width: number; height: number; frames: number; durationMs: number; bytes: number; format: 'webp' };
+  media: { url: string; width: number; height: number; frames: number; durationMs: number; bytes: number; format: "webp" };
   thumb: { url: string; width: number; height: number };
   createdAt: string;
   updatedAt: string;
@@ -256,7 +256,7 @@ export function toMediaItem(r: MediaRecord, baseUrl: string): MediaItem {
       frames: r.frames,
       durationMs: r.durationMs,
       bytes: r.bytes,
-      format: 'webp',
+      format: "webp",
     },
     thumb: { url: `${file}.thumb.webp`, width: r.thumbWidth, height: r.thumbHeight },
     createdAt: r.createdAt,

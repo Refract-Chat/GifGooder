@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import sharp, { type Metadata } from 'sharp';
-import yauzl from 'yauzl';
-import type { DiskStore } from '../catalog/diskStore.js';
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { pipeline } from "node:stream/promises";
+import sharp, { type Metadata } from "sharp";
+import yauzl from "yauzl";
+import type { DiskStore } from "../catalog/diskStore.js";
 import {
   libraryManifestSchema,
   packInfoSchema,
@@ -13,8 +13,8 @@ import {
   SLUG_RE,
   type PackInfo,
   type PortableMediaMeta,
-} from '../catalog/schema.js';
-import { PayloadTooLargeError, ValidationError } from '../errors.js';
+} from "../catalog/schema.js";
+import { PayloadTooLargeError, ValidationError } from "../errors.js";
 
 export interface ImportLimits {
   maxEntries: number;
@@ -36,8 +36,8 @@ export interface StagedLibrary {
   items: (PortableMediaMeta & { pack: string })[];
 }
 
-const IGNORED_SEGMENTS = new Set(['__MACOSX']);
-const IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db']);
+const IGNORED_SEGMENTS = new Set(["__MACOSX"]);
+const IGNORED_FILES = new Set([".DS_Store", "Thumbs.db"]);
 const SLUG = SLUG_RE.source.slice(1, -1);
 /** `media/<pack>/pack.json` */
 const PACK_INFO_RE = new RegExp(`^media/(${SLUG})/pack\\.json$`);
@@ -46,7 +46,7 @@ const ITEM_RE = new RegExp(`^media/(${SLUG})/(${SLUG})\\.(thumb\\.webp|webp|json
 /** `media/<name>.{webp,thumb.webp,json}` (schema 1, no packs). Goes into the default pack. */
 const LEGACY_ITEM_RE = new RegExp(`^media/(${SLUG})\\.(thumb\\.webp|webp|json)$`);
 /** `pack` is reserved for `pack.json`, so no item may take it as a name. */
-const RESERVED_NAME = 'pack';
+const RESERVED_NAME = "pack";
 const MAX_PIXELS = 50_000_000;
 
 function openZip(path: string): Promise<yauzl.ZipFile> {
@@ -54,7 +54,7 @@ function openZip(path: string): Promise<yauzl.ZipFile> {
     // autoClose off: we list every entry first, then read streams; stageLibraryFromZip closes the file.
     const opts = { lazyEntries: true, autoClose: false, strictFileNames: true, validateEntrySizes: true };
     yauzl.open(path, opts, (err, zip) => {
-      if (err || !zip) return reject(new ValidationError(`Not a valid zip file: ${err?.message ?? 'unreadable'}`));
+      if (err || !zip) return reject(new ValidationError(`Not a valid zip file: ${err?.message ?? "unreadable"}`));
       resolve(zip);
     });
   });
@@ -65,24 +65,21 @@ function readEntries(zip: yauzl.ZipFile, limits: ImportLimits): Promise<yauzl.En
     const entries: yauzl.Entry[] = [];
     let total = 0;
     const fail = (err: Error) => reject(err);
-    zip.on('error', (err) => fail(new ValidationError(`Not a valid zip file: ${err.message}`)));
-    zip.on('end', () => resolve(entries));
-    zip.on('entry', (entry: yauzl.Entry) => {
+    zip.on("error", (err) => fail(new ValidationError(`Not a valid zip file: ${err.message}`)));
+    zip.on("end", () => resolve(entries));
+    zip.on("entry", (entry: yauzl.Entry) => {
       if (entries.length >= limits.maxEntries) {
         return fail(new PayloadTooLargeError(`Zip has too many entries (max ${limits.maxEntries})`));
       }
-      if (!entry.fileName.endsWith('/')) {
+      if (!entry.fileName.endsWith("/")) {
         total += entry.uncompressedSize;
         if (entry.uncompressedSize > limits.maxEntryBytes) {
           return fail(new PayloadTooLargeError(`"${entry.fileName}" is too large when uncompressed`));
         }
         if (total > limits.maxTotalBytes) {
-          return fail(new PayloadTooLargeError('Zip is too large when uncompressed'));
+          return fail(new PayloadTooLargeError("Zip is too large when uncompressed"));
         }
-        if (
-          entry.uncompressedSize > 1024 * 1024 &&
-          entry.uncompressedSize > Math.max(1, entry.compressedSize) * limits.maxRatio
-        ) {
+        if (entry.uncompressedSize > 1024 * 1024 && entry.uncompressedSize > Math.max(1, entry.compressedSize) * limits.maxRatio) {
           return fail(new ValidationError(`"${entry.fileName}" has a suspicious compression ratio`));
         }
       }
@@ -110,7 +107,7 @@ function extract(zip: yauzl.ZipFile, entry: yauzl.Entry, dest: string): Promise<
 }
 
 const isJunk = (name: string) => {
-  const parts = name.split('/');
+  const parts = name.split("/");
   return parts.some((p) => IGNORED_SEGMENTS.has(p)) || IGNORED_FILES.has(parts[parts.length - 1]!);
 };
 
@@ -141,12 +138,12 @@ export async function stageLibraryFromZip(
   const zip = await openZip(zipPath);
   const stageDir = await store.newStagingDir();
   try {
-    const all = (await readEntries(zip, limits)).filter((e) => !e.fileName.endsWith('/') && !isJunk(e.fileName));
+    const all = (await readEntries(zip, limits)).filter((e) => !e.fileName.endsWith("/") && !isJunk(e.fileName));
 
     // Allow one wrapper folder (people often zip the directory itself).
-    const manifests = all.filter((e) => e.fileName === 'library.json' || /^[^/]+\/library\.json$/.test(e.fileName));
-    if (manifests.length !== 1) throw new ValidationError('Zip must contain exactly one library.json at its root');
-    const prefix = manifests[0]!.fileName.slice(0, -'library.json'.length);
+    const manifests = all.filter((e) => e.fileName === "library.json" || /^[^/]+\/library\.json$/.test(e.fileName));
+    if (manifests.length !== 1) throw new ValidationError("Zip must contain exactly one library.json at its root");
+    const prefix = manifests[0]!.fileName.slice(0, -"library.json".length);
 
     const wanted = new Map<string, { entry: yauzl.Entry; dest: string }>(); // key: relative entry name
     const dests = new Set<string>();
@@ -156,14 +153,14 @@ export async function stageLibraryFromZip(
       }
       const rel = entry.fileName.slice(prefix.length);
       let dest: string;
-      if (rel === 'library.json') {
-        dest = join(stageDir, 'library.json');
+      if (rel === "library.json") {
+        dest = join(stageDir, "library.json");
       } else if (PACK_INFO_RE.test(rel)) {
-        dest = join(stageDir, 'media', PACK_INFO_RE.exec(rel)![1]!, 'pack.json');
+        dest = join(stageDir, "media", PACK_INFO_RE.exec(rel)![1]!, "pack.json");
       } else {
         const m = matchItem(rel, defaultPack);
         if (!m) throw new ValidationError(`Unexpected entry in zip: "${rel}"`);
-        dest = join(stageDir, 'media', m.pack, `${m.name}.${m.ext}`);
+        dest = join(stageDir, "media", m.pack, `${m.name}.${m.ext}`);
       }
       // Two entries that would land on one file (e.g. a flat and a nested copy of the same item) are ambiguous.
       if (dests.has(dest)) throw new ValidationError(`Duplicate entry in zip: "${rel}"`);
@@ -173,7 +170,7 @@ export async function stageLibraryFromZip(
 
     for (const { entry, dest } of wanted.values()) await extract(zip, entry, dest);
 
-    checkManifest(await readFile(join(stageDir, 'library.json'), 'utf8'));
+    checkManifest(await readFile(join(stageDir, "library.json"), "utf8"));
 
     const packs: PackInfo[] = [];
     for (const rel of wanted.keys()) {
@@ -184,7 +181,7 @@ export async function stageLibraryFromZip(
     // Every image must sit beside its sidecar, in the same pack.
     for (const rel of wanted.keys()) {
       const m = matchItem(rel, defaultPack);
-      if (m && m.ext !== 'json' && !wanted.has(rel.replace(/\.(thumb\.webp|webp)$/, '.json'))) {
+      if (m && m.ext !== "json" && !wanted.has(rel.replace(/\.(thumb\.webp|webp)$/, ".json"))) {
         throw new ValidationError(`${rel} has no matching ${m.name}.json`);
       }
     }
@@ -192,8 +189,8 @@ export async function stageLibraryFromZip(
     const items: (PortableMediaMeta & { pack: string })[] = [];
     for (const rel of wanted.keys()) {
       const m = matchItem(rel, defaultPack);
-      if (!m || m.ext !== 'json') continue;
-      const hasThumb = wanted.has(rel.replace(/\.json$/, '.thumb.webp'));
+      if (!m || m.ext !== "json") continue;
+      const hasThumb = wanted.has(rel.replace(/\.json$/, ".thumb.webp"));
       items.push({ ...(await verifyMedia(stageDir, m.pack, m.name, hasThumb, limits)), pack: m.pack });
     }
 
@@ -211,7 +208,7 @@ function checkManifest(raw: string): void {
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new ValidationError('library.json is not valid JSON');
+    throw new ValidationError("library.json is not valid JSON");
   }
   const r = libraryManifestSchema.safeParse(json);
   if (!r.success) throw new ValidationError(`library.json is invalid: ${formatIssues(r.error.issues)}`);
@@ -221,7 +218,7 @@ function checkManifest(raw: string): void {
 async function verifyPack(stageDir: string, pack: string): Promise<PackInfo> {
   let json: unknown;
   try {
-    json = JSON.parse(await readFile(join(stageDir, 'media', pack, 'pack.json'), 'utf8'));
+    json = JSON.parse(await readFile(join(stageDir, "media", pack, "pack.json"), "utf8"));
   } catch {
     throw new ValidationError(`media/${pack}/pack.json is not valid JSON`);
   }
@@ -239,12 +236,12 @@ async function verifyMedia(
   hasThumb: boolean,
   limits: ImportLimits,
 ): Promise<PortableMediaMeta> {
-  const dir = join(stageDir, 'media', pack);
+  const dir = join(stageDir, "media", pack);
   const where = `media/${pack}/${name}`;
 
   let json: unknown;
   try {
-    json = JSON.parse(await readFile(join(dir, `${name}.json`), 'utf8'));
+    json = JSON.parse(await readFile(join(dir, `${name}.json`), "utf8"));
   } catch {
     throw new ValidationError(`${where}.json is not valid JSON`);
   }
@@ -258,7 +255,7 @@ async function verifyMedia(
   } catch (err) {
     throw new ValidationError(`${where}.webp is not a readable image: ${(err as Error).message}`);
   }
-  if (probe.format !== 'webp' || !probe.width || !probe.height) throw new ValidationError(`${where}.webp is not a WebP image`);
+  if (probe.format !== "webp" || !probe.width || !probe.height) throw new ValidationError(`${where}.webp is not a WebP image`);
 
   const mediaBytes = await readFile(join(dir, `${name}.webp`));
   const thumbPath = join(dir, `${name}.thumb.webp`);
@@ -267,7 +264,7 @@ async function verifyMedia(
   try {
     if (hasThumb) {
       const t = await sharp(thumbPath, { limitInputPixels: MAX_PIXELS }).metadata();
-      if (t.format !== 'webp' || !t.width || !t.height) throw new Error('not a WebP image');
+      if (t.format !== "webp" || !t.width || !t.height) throw new Error("not a WebP image");
       thumbWidth = t.width;
       thumbHeight = t.height;
     } else {
@@ -291,7 +288,7 @@ async function verifyMedia(
     frames: probe.pages ?? 1,
     durationMs: (probe.delay ?? []).reduce((a, b) => a + b, 0),
     bytes,
-    sha256: createHash('sha256').update(mediaBytes).digest('hex'),
+    sha256: createHash("sha256").update(mediaBytes).digest("hex"),
     thumbWidth,
     thumbHeight,
   };
@@ -300,6 +297,6 @@ async function verifyMedia(
 function formatIssues(issues: { path: PropertyKey[]; message: string }[]): string {
   return issues
     .slice(0, 3)
-    .map((i) => `${i.path.map(String).join('.') || '(root)'}: ${i.message}`)
-    .join('; ');
+    .map((i) => `${i.path.map(String).join(".") || "(root)"}: ${i.message}`)
+    .join("; ");
 }

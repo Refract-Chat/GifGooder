@@ -1,4 +1,4 @@
-import { UnavailableError } from '../errors.js';
+import { UnavailableError } from "../errors.js";
 
 /**
  * Bounds how many expensive jobs run at once, and how many may wait. Anything beyond that is
@@ -17,7 +17,7 @@ export class Gate {
     if (this.active < this.limit) {
       this.active++;
     } else {
-      if (this.waiting.length >= this.maxWaiting) throw new UnavailableError('Server is busy, try again shortly');
+      if (this.waiting.length >= this.maxWaiting) throw new UnavailableError("Server is busy, try again shortly");
       // The finishing job hands its slot over, so `active` stays counted.
       await new Promise<void>((resolve) => this.waiting.push(resolve));
     }

@@ -1,24 +1,24 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { crc32, deflateRawSync } from 'node:zlib';
-import RedisMock from 'ioredis-mock';
-import sharp from 'sharp';
-import { createApp } from '../src/app.js';
-import { JwtService, type Role } from '../src/auth/jwt.js';
-import { TokenStore } from '../src/auth/tokenStore.js';
-import { Catalog } from '../src/catalog/catalog.js';
-import { DiskStore } from '../src/catalog/diskStore.js';
-import { MetaCache } from '../src/catalog/metaCache.js';
-import { MiniSearchIndex } from '../src/catalog/searchIndex.js';
-import { SharpTranscoder } from '../src/catalog/transcode.js';
-import { loadConfig, type Config } from '../src/config.js';
-import { createLogger } from '../src/logger.js';
-import type { RedisClient } from '../src/redis.js';
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { crc32, deflateRawSync } from "node:zlib";
+import RedisMock from "ioredis-mock";
+import sharp from "sharp";
+import { createApp } from "../src/app.js";
+import { JwtService, type Role } from "../src/auth/jwt.js";
+import { TokenStore } from "../src/auth/tokenStore.js";
+import { Catalog } from "../src/catalog/catalog.js";
+import { DiskStore } from "../src/catalog/diskStore.js";
+import { MetaCache } from "../src/catalog/metaCache.js";
+import { MiniSearchIndex } from "../src/catalog/searchIndex.js";
+import { SharpTranscoder } from "../src/catalog/transcode.js";
+import { loadConfig, type Config } from "../src/config.js";
+import { createLogger } from "../src/logger.js";
+import type { RedisClient } from "../src/redis.js";
 
-const logger = createLogger('silent');
+const logger = createLogger("silent");
 
-export const SECRET = 'test-secret-test-secret-test-secret-1234';
+export const SECRET = "test-secret-test-secret-test-secret-1234";
 
 export interface TestEnv {
   dir: string;
@@ -40,13 +40,13 @@ export interface TestEnv {
  * "process" over the same data (e.g. to prove everything reloads from disk).
  */
 export async function createEnv(opts: { dir?: string; env?: Record<string, string> } = {}): Promise<TestEnv> {
-  const dir = opts.dir ?? (await mkdtemp(join(tmpdir(), 'gifgooder-test-')));
+  const dir = opts.dir ?? (await mkdtemp(join(tmpdir(), "gifgooder-test-")));
   const config = loadConfig({
     JWT_SECRET: SECRET,
-    DATA_DIR: join(dir, 'data'),
-    PUBLIC_BASE_URL: 'http://test.local',
-    LOG_LEVEL: 'silent',
-    FRONTEND_DIR: join(dir, 'no-frontend'),
+    DATA_DIR: join(dir, "data"),
+    PUBLIC_BASE_URL: "http://test.local",
+    LOG_LEVEL: "silent",
+    FRONTEND_DIR: join(dir, "no-frontend"),
     ...opts.env,
   });
   const redis = new RedisMock() as unknown as RedisClient;
@@ -110,7 +110,9 @@ export async function makeGif(o: { width?: number; height?: number; frames?: num
 }
 
 export async function makePng(width = 40, height = 30): Promise<Buffer> {
-  return sharp({ create: { width, height, channels: 3, background: '#3a7' } }).png().toBuffer();
+  return sharp({ create: { width, height, channels: 3, background: "#3a7" } })
+    .png()
+    .toBuffer();
 }
 
 export interface ZipEntry {
