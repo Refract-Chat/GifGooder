@@ -1,0 +1,41 @@
+# Example production override: what makes gifgooder reachable through Traefik.
+#
+#   cp docker-compose.override.example.yaml docker-compose.override.yaml    # in this directory, then edit
+#   docker compose up -d
+#
+# Run compose from docker/ with no `-f`: it then merges docker-compose.yaml with
+# docker-compose.override.yaml by itself. From anywhere else name both files:
+#   docker compose -f docker/docker-compose.yaml -f docker/docker-compose.override.yaml up -d
+# (With only `-f docker/docker-compose.yaml` the override is NOT applied.)
+#
+# docker-compose.yaml publishes no host port and keeps Traefik out of it, so this file does two things:
+# joins the app to your Traefik's network and adds the labels that route to it. traefik-net must
+# already exist (`docker network create traefik-net` if your Traefik hasn't created it).
+# It is gitignored: it holds this server's hostname and Traefik names.
+#
+# Also set these in .env to match:
+#   PUBLIC_BASE_URL=https://gif.example.com      the public https origin, same host as the router rule below
+#   TRUST_PROXY=true                             so the submission rate limit sees real client IPs
+#   TRUST_PROXY_IPS=172.20.0.0/16                the subnet of traefik-net: `docker network inspect traefik-net`
+#   TRUST_PROXY_HEADER=X-Forwarded-For           (the default) the header Traefik puts the client address in
+#
+# Values to change for your Traefik: the network name, the Host(...) rule, the certResolver and the middleware.
+
+networks:
+  traefik-net:
+    external: true
+    name: traefik-net
+
+services:
+  app:
+    networks:
+      - traefik-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.services.gifgooder.loadbalancer.server.port=3000"
+
+      - "traefik.http.routers.gifgooder_https.rule=Host(`gif.example.com`)"
+      - "traefik.http.routers.gifgooder_https.entrypoints=https"
+      - "traefik.http.routers.gifgooder_https.tls.certResolver=letsencrypt"
+      - "traefik.http.routers.gifgooder_https.middlewares=secure_site@file"

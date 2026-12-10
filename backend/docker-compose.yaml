@@ -1,0 +1,25 @@
+# Local development: just Redis, bound to loopback on a NON-standard port (6390) so it never
+# clashes with a Redis you already run on 6379. Run the app with `yarn dev`.
+#
+#   docker compose -f backend/docker-compose.yaml up -d        (from the repo root)
+#   docker compose up -d                                       (from backend/)
+#
+# The app finds it through REDIS_URL (redis://localhost:6390 in .env.example, and also the built-in
+# default). To use another port, set it in both places:
+#   REDIS_PORT=6400 docker compose -f backend/docker-compose.yaml up -d   and   REDIS_URL=redis://localhost:6400
+#
+# Production does not use this file: docker/docker-compose.yaml runs its own Redis on the stack's
+# private network and sets REDIS_URL for the app itself.
+name: gifgooder-dev
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6390}:6379"
+    volumes:
+      - redis-dev:/data
+
+volumes:
+  redis-dev:

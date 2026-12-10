@@ -1,0 +1,83 @@
+# Production stack: the app (API, public submit page, admin UI) and its Redis.
+#
+#   cp .env.example .env                                                   # set JWT_SECRET, PUBLIC_BASE_URL, DOCKER_TAG
+#   cp docker-compose.override.example.yaml docker-compose.override.yaml   # your host + Traefik settings
+#   docker compose pull && docker compose up -d                            # run the published image
+#   docker compose exec app yarn -s token:issue --role admin --sub you
+#
+# Run it from this directory: compose then reads .env here and merges docker-compose.override.yaml.
+# .env is the production configuration; local development uses backend/.env instead.
+#
+# No host port is published. The app is reached through Traefik: the override file attaches it to
+# traefik-net and holds the labels that route to it.
+#
+# All persistent data lives on the host under ./data (gitignored), so it is easy to see, back up and move:
+#   ./data/app     the library and the review queue (media/, submissions/)
+#   ./data/redis   Redis' append-only files (issued tokens)
+
+name: gifgooder
+
+networks:
+  gifgooder-net:
+
+x-app: &app
+  # DOCKER_TAG picks the image: latest, a version (1.9.11), a minor (1.9), or develop (prereleases).
+  # `up --build` builds it from this checkout instead, under the same name.
+  image: ghcr.io/refract-chat/gifgooder:${DOCKER_TAG:-latest}
+  build:
+    context: ../
+    dockerfile: docker/Dockerfile
+
+services:
+  # The app runs as the unprivileged `node` user, but Docker creates a missing bind-mount directory
+  # as root. This one-shot step hands the data directory to `node` so a fresh checkout just works.
+  init:
+    <<: *app
+    user: root
+    # `|| true`: some filesystems (e.g. Docker Desktop shares) can't chown but are writable anyway.
+    command: ["sh", "-c", "chown -R node:node /data || true"]
+    network_mode: none
+    volumes:
+      - ./data/app:/data
+    restart: "no"
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    # Everything in .env reaches the app as-is (see .env.example); it has a default for each setting.
+    env_file:
+      - .env
+    environment:
+      # Checked here too, so a missing secret stops `up` instead of leaving a crash-looping container.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (min 32 chars)}
+      # The bundled Redis, unless .env points at another one.
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      # Fixed by the image and the volume below.
+      PORT: "3000"
+      DATA_DIR: /data
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    # The image's own HEALTHCHECK covers this service (it has no wget/curl to call from here).
+    networks:
+      gifgooder-net:
+    volumes:
+      - ./data/app:/data
+
+  # app-side redis. Append-only file so issued tokens survive restarts.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      gifgooder-net:
+    # Redis fixes the ownership of its own data directory on start.
+    volumes:
+      - ./data/redis:/data

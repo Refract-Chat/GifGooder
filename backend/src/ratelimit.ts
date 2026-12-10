@@ -1,0 +1,36 @@
+import type { RequestHandler } from 'express';
+import { TooManyRequestsError } from './errors.js';
+import { KEYS, type RedisClient } from './redis.js';
+
+export interface RateLimitOptions {
+  /** Namespaces the counters, e.g. "submit". */
+  name: string;
+  limit: number;
+  windowSeconds: number;
+}
+
+/**
+ * Fixed-window limiter per client IP, counted in Redis so it survives restarts and is shared
+ * between instances. Every request counts, including ones that later fail validation.
+ * Behind a reverse proxy configure TRUST_PROXY / TRUST_PROXY_IPS, or all clients share the proxy's IP (and one budget).
+ */
+export function rateLimit(redis: RedisClient, opts: RateLimitOptions): RequestHandler {
+  return async (req, res, next) => {
+    const key = KEYS.rateLimit(opts.name, req.clientIp);
+    const results = await redis.multi().incr(key).ttl(key).exec();
+    const count = Number(results?.[0]?.[1] ?? 0);
+    let ttl = Number(results?.[1]?.[1] ?? -1);
+    if (ttl < 0) {
+      // First hit in the window (or a key that lost its expiry): start the clock.
+      await redis.expire(key, opts.windowSeconds);
+      ttl = opts.windowSeconds;
+    }
+    res.setHeader('RateLimit-Limit', String(opts.limit));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, opts.limit - count)));
+    if (count > opts.limit) {
+      res.setHeader('Retry-After', String(ttl));
+      throw new TooManyRequestsError(`Too many submissions from your network. Try again in ${Math.ceil(ttl / 60)} minute(s).`);
+    }
+    next();
+  };
+}

@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+.git
+**/data
+**/.env
+**/.yarn-cache
+*.log
+**/docker-compose*.yml
+**/docker-compose*.yaml
