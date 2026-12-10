@@ -62,7 +62,7 @@ docker compose exec app yarn -s token:issue --role admin --sub admin
 docker compose exec app yarn -s token:issue --role user --sub refract
 ```
 
-Run compose from `docker/`: it then reads `docker/.env` and merges `docker-compose.override.yaml` by itself. `.env` is the production configuration ([docker/.env.example](docker/.env.example)); it is separate from the dev `backend/.env`, and neither is copied into the image. Everything in it is passed to the app as environment variables, and `DOCKER_TAG` also picks the image (`latest`, a version like `1.9.11`, a minor like `1.9`, or `develop`; see [CI and releases](#ci-and-releases)). To build the image from your checkout instead of pulling it, use `docker compose up -d --build`.
+Run compose from `docker/`: it then reads `docker/.env` and merges `docker-compose.override.yaml` by itself. `.env` is the production configuration ([docker/.env.example](docker/.env.example)); it is separate from the dev `backend/.env`, and neither is copied into the image. Everything in it is passed to the app as environment variables, and `DOCKER_TAG` also picks the image (`latest`, a version like `1.9.11`, or a minor like `1.9` for the newest `1.9.x`; see [CI and releases](#ci-and-releases)). To build the image from your checkout instead of pulling it, use `docker compose up -d --build`.
 
 The stack is the app and Redis (append-only persistence), on a private `gifgooder-net`. **No host port is published**: the app is reachable only through Traefik, via the override below. All data lives on the host under `docker/data/` (gitignored):
 
@@ -81,20 +81,19 @@ In `docker/.env` set `PUBLIC_BASE_URL=https://<your host>`, and trust Traefik so
 
 ### CI and releases
 
-[.gitlab-ci.yml](.gitlab-ci.yml) checks the code and publishes the image to this project's container registry (`ghcr.io/refract-chat/gifgooder`). `backend/` and `frontend/` have separate lockfiles, so they are checked in parallel (typecheck, tests and a build for the backend; typecheck and a build for the frontend).
+GitHub Actions checks the code ([ci.yml](.github/workflows/ci.yml)) and publishes the image to the GitHub Container Registry as `ghcr.io/refract-chat/gifgooder` ([release.yml](.github/workflows/release.yml)). `backend/` and `frontend/` have separate lockfiles, so they are checked in parallel (typecheck, tests and a build for the backend; typecheck and a build for the frontend).
 
-| Pipeline                                               | Checks              | Image published                     |
-| ------------------------------------------------------ | ------------------- | ----------------------------------- |
-| feature MR                                             | what the MR touches | none                                |
-| ready MR into `main`                                   | everything          | none                                |
-| `develop` (a push, or its open release MR into `main`) | everything          | `:develop`, a prerelease            |
-| tag `vX.Y.Z` on `main`                                 | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
+| Run                                    | Checks              | Image published                     |
+| -------------------------------------- | ------------------- | ----------------------------------- |
+| draft PR, or a PR into another branch  | what the PR touches | none                                |
+| ready PR into `main`                   | everything          | none                                |
+| tag `vX.Y.Z` on `main`                 | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
 
-To release: merge `develop` into `main`, then tag the merge commit `vX.Y.Z` and push the tag. The `:latest` and `:X.Y` tags move only after every check and build has passed and the new image has been smoke-tested (`sharp` loads, and the server reaches config validation, which catches missing production dependencies). A tag also creates a GitLab Release linking the image and the changes since the previous release. Prereleases need a `develop` branch; without one, only tags publish.
+To release: tag a commit on `main` as `vX.Y.Z` and push the tag. Releases start at `v1.0.0`. The `:latest` and `:X.Y` tags move only after every check and build has passed and the new image has been smoke-tested (`sharp` loads, and the server reaches config validation, which catches missing production dependencies), so you can pin `DOCKER_TAG` to a minor such as `1.9` and still get its patches. A tag also creates a GitHub Release linking the image and the changes since the previous release. Nothing else publishes an image.
 
-[scripts/release.sh](scripts/release.sh) decides the version and channel for each pipeline: a tag must be `vX.Y.Z`, be on `main`, and be newer than every existing release, otherwise the pipeline stops before anything is published. A `develop` build is versioned as the next patch plus the pipeline number (`1.9.12-develop.413`). The script has its own tests (`node --test scripts/release.test.mjs`), which the pipeline runs.
+[scripts/release.sh](scripts/release.sh) checks the tag before anything else runs: it must be `vX.Y.Z`, be on `main`, and be newer than every existing release, otherwise the workflow stops before anything is published. The version comes from the tag alone; the `version` in each `package.json` is not used. The script has its own tests (`node --test scripts/release.test.mjs`), which CI runs.
 
-The image jobs need the Container Registry enabled and a runner tagged `docker` that lets `docker:*-dind` run privileged (`services_privileged`), with TLS off. Everything else runs on any runner, and no CI/CD variables are needed.
+The workflows need no secrets: they publish with the workflow's own token. A new package on the Container Registry is private by default, so after the first release make it public once (the package's settings → Change visibility) so that `docker compose pull` works without a login.
 
 ## Public submissions and review
 

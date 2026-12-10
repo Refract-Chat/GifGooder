@@ -1,0 +1,150 @@
+# Check the code: on every pull request, and for every release (release.yml runs this before it publishes).
+#
+#   draft PR, or a PR into another branch   only the checks for what it touches
+#   ready PR into main                      every check
+#   tag vX.Y.Z (through release.yml)        every check
+#
+# backend/ and frontend/ are independent projects with their own lockfiles, so they are checked in
+# parallel. A change under .github/ counts as touching everything.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run. A release's checks are never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      scripts: ${{ steps.changes.outputs.scripts }}
+    steps:
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          # Everything for a release, and for a PR into main that is ready for review.
+          FULL: ${{ github.event_name != 'pull_request' || (github.base_ref == 'main' && !github.event.pull_request.draft) }}
+        run: |
+          files=
+          [ "$FULL" = true ] || files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          for area in backend frontend scripts; do
+            if [ "$FULL" = true ] || printf '%s\n' "$files" | grep -Eq "^($area|\.github)/"; then
+              echo "$area=true"
+            else
+              echo "$area=false"
+            fi
+          done | tee -a "$GITHUB_OUTPUT"
+
+  # The node checks run in the production image's family (node:22-bookworm-slim), so what is tested
+  # is what ships.
+
+  # BACKEND
+
+  backend-typecheck:
+    name: "backend: typecheck"
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: backend
+      - run: yarn typecheck
+        working-directory: backend
+
+  backend-tests:
+    name: "backend: tests"
+    needs: [changes, backend-typecheck]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: backend
+      - run: yarn test
+        working-directory: backend
+
+  backend-build:
+    name: "backend: build"
+    needs: [changes, backend-typecheck]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: backend
+      - run: yarn build
+        working-directory: backend
+
+  # FRONTEND
+
+  frontend-typecheck:
+    name: "frontend: typecheck"
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: frontend
+      - run: yarn typecheck
+        working-directory: frontend
+
+  frontend-build:
+    name: "frontend: build"
+    needs: [changes, frontend-typecheck]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/yarn-install
+        with:
+          dir: frontend
+      - run: yarn build
+        working-directory: frontend
+
+  # RELEASE SCRIPT
+
+  release-script:
+    name: "release: script"
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sh -n scripts/release.sh
+      - run: node --test scripts/release.test.mjs

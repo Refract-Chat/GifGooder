@@ -1,18 +1,20 @@
 #!/bin/sh
-# Release metadata for the CI pipeline.
+# Release metadata for the release workflow (.github/workflows/release.yml).
 #
 #   sh scripts/release.sh meta <out.env>
 #
-# Decides what this pipeline is releasing and writes it as dotenv lines, which GitLab hands to every
-# later job as variables (see release:meta in .gitlab-ci.yml):
+# Runs for a pushed tag, reading what GitHub Actions sets: GITHUB_REF_TYPE (tag), GITHUB_REF_NAME
+# (the tag) and GITHUB_SHA (its commit). Writes what is being released as name=value lines, which the
+# workflow hands to its later jobs as outputs:
 #
-#   RELEASE_VERSION    1.9.11 for a tag; 1.9.12-develop.413 for a develop build (next patch + pipeline number)
-#   RELEASE_CHANNEL    latest (a tag) or develop
-#   DOCKER_TAGS        the extra tags this release is published under: "1.9,latest", or "develop"
+#   RELEASE_VERSION    1.9.11 for the tag v1.9.11
+#   DOCKER_TAGS        the moving tags the release is also published under: "1.9,latest"
 #   RELEASE_PREVIOUS   the release before this one (a tag), or the first commit when there is none; for changelog links
 #
+# The version comes from the tag alone; the version in each package.json is not used.
+#
 # A tag must be vX.Y.Z, be on main, and be newer than every existing release, otherwise this fails
-# and the pipeline stops before anything is published. Needs full git history (GIT_DEPTH: 0).
+# and the workflow stops before anything is published. Needs full git history (fetch-depth: 0).
 set -eu
 
 SEMVER='^v[0-9]+\.[0-9]+\.[0-9]+$'
@@ -34,49 +36,28 @@ first_commit() {
 meta() {
   out=${1:-}
   [ -n "$out" ] || die "usage: release.sh meta <out.env>"
-  tag=${CI_COMMIT_TAG:-}
+  [ "${GITHUB_REF_TYPE:-}" = tag ] || die "only a pushed tag is released (GITHUB_REF_TYPE is '${GITHUB_REF_TYPE:-}')"
+  tag=${GITHUB_REF_NAME:-}
 
-  if [ -n "$tag" ]; then
-    printf '%s\n' "$tag" | grep -Eq "$SEMVER" || die "tag '$tag' is not of the form vX.Y.Z"
-    git rev-parse --verify -q origin/main >/dev/null || die "origin/main not found (is the clone shallow?)"
-    git merge-base --is-ancestor "${CI_COMMIT_SHA:-HEAD}" origin/main || die "tag '$tag' is not on main"
+  printf '%s\n' "$tag" | grep -Eq "$SEMVER" || die "tag '$tag' is not of the form vX.Y.Z"
+  git rev-parse --verify -q origin/main >/dev/null || die "origin/main not found (is the clone shallow?)"
+  git merge-base --is-ancestor "${GITHUB_SHA:-HEAD}" origin/main || die "tag '$tag' is not on main"
 
-    newest=$(releases | head -n 1)
-    [ "$newest" = "$tag" ] || die "tag '$tag' is not newer than every release (newest is $newest)"
+  newest=$(releases | head -n 1)
+  [ "$newest" = "$tag" ] || die "tag '$tag' is not newer than every release (newest is $newest)"
 
-    previous=$(releases | grep -vxF "$tag" | head -n 1 || true)
-    [ -n "$previous" ] || previous=$(first_commit)
+  previous=$(releases | grep -vxF "$tag" | head -n 1 || true)
+  [ -n "$previous" ] || previous=$(first_commit)
 
-    version=${tag#v}
-    channel=latest
-    major=${version%%.*}
-    rest=${version#*.}
-    minor=${rest%%.*}
-    docker_tags="$major.$minor,latest"
-  else
-    latest=$(releases | head -n 1)
-    if [ -n "$latest" ]; then
-      v=${latest#v}
-      major=${v%%.*}
-      rest=${v#*.}
-      minor=${rest%%.*}
-      patch=${rest#*.}
-      base="$major.$minor.$((patch + 1))"
-      previous=$latest
-    else
-      base=0.1.0
-      previous=$(first_commit)
-    fi
-    version="$base-develop.${CI_PIPELINE_IID:-0}"
-    channel=develop
-    docker_tags=develop
-  fi
+  version=${tag#v}
+  major=${version%%.*}
+  rest=${version#*.}
+  minor=${rest%%.*}
 
   {
     echo "RELEASE_VERSION=$version"
-    echo "RELEASE_CHANNEL=$channel"
     echo "RELEASE_PREVIOUS=$previous"
-    echo "DOCKER_TAGS=$docker_tags"
+    echo "DOCKER_TAGS=$major.$minor,latest"
   } >"$out"
   cat "$out"
 }

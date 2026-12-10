@@ -1,0 +1,43 @@
+name: yarn install
+description: >-
+  Install one project's dependencies from its lockfile. Caches yarn's package downloads (never
+  node_modules) and retries, since a flaky registry is the usual reason an install fails.
+
+inputs:
+  dir:
+    description: The project to install, backend or frontend.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # node:22 images already ship yarn 1.22.22 (installing it again fails with EEXIST); newer node
+    # images don't, so install the pinned version only when it's missing.
+    - name: Ensure yarn 1
+      shell: sh
+      run: command -v yarn >/dev/null || npm install -g yarn@1.22.22
+
+    - name: Restore yarn's download cache
+      uses: actions/cache@v6
+      with:
+        path: .yarn-cache
+        key: yarn-v1-${{ inputs.dir }}-${{ hashFiles(format('{0}/yarn.lock', inputs.dir)) }}
+        restore-keys: yarn-v1-${{ inputs.dir }}-
+
+    - name: yarn install
+      shell: sh
+      env:
+        DIR: ${{ inputs.dir }}
+      run: |
+        export YARN_CACHE_FOLDER="$PWD/.yarn-cache"
+        attempt=1
+        until yarn --cwd "$DIR" install --frozen-lockfile --production=false --non-interactive --network-timeout 60000; do
+          if [ "$attempt" -ge 4 ]; then
+            echo "yarn install in $DIR failed after $attempt attempts." >&2
+            exit 1
+          fi
+          delay=$((attempt * 20))
+          echo "yarn install in $DIR failed (attempt $attempt), retrying in ${delay}s..." >&2
+          sleep "$delay"
+          attempt=$((attempt + 1))
+        done
