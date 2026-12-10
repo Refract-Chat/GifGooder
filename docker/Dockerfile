@@ -1,7 +1,7 @@
 # Build context is the repo root:  docker build -f docker/Dockerfile .
 # backend/ and frontend/ are independent projects, each with its own package.json and yarn.lock.
 
-FROM node:22-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 
 # ---- backend production dependencies only ----

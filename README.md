@@ -20,7 +20,7 @@ docker/     Dockerfile, the production compose file, and the production config (
 
 ## Local development
 
-Requires Node 22+, yarn 1, and Docker (for Redis).
+Requires Node 22.12+ (CI and the production image use Node 24, and [.nvmrc](.nvmrc) picks it for `nvm use`), yarn 1, and Docker (for Redis).
 
 ```bash
 # 1. Redis, on a non-standard port (6390)

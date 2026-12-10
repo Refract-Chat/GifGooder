@@ -11,8 +11,8 @@ inputs:
 runs:
   using: composite
   steps:
-    # node:22 images already ship yarn 1.22.22 (installing it again fails with EEXIST); newer node
-    # images don't, so install the pinned version only when it's missing.
+    # The node:24 images already ship yarn 1.22.22 (installing it again fails with EEXIST), so install
+    # the pinned version only when it's missing.
     - name: Ensure yarn 1
       shell: sh
       run: command -v yarn >/dev/null || npm install -g yarn@1.22.22
