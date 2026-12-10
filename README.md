@@ -20,7 +20,7 @@ docker/     Dockerfile, the production compose file, and the production config (
 
 ## Local development
 
-Requires Node 22.12+ (CI and the production image use Node 24, and [.nvmrc](.nvmrc) picks it for `nvm use`), yarn 1, and Docker (for Redis).
+Requires Node 22.12+ (CI and the production image use Node 24), yarn 1, and Docker (for Redis).
 
 ```bash
 # 1. Redis, on a non-standard port (6390)
@@ -83,17 +83,30 @@ In `docker/.env` set `PUBLIC_BASE_URL=https://<your host>`, and trust Traefik so
 
 GitHub Actions checks the code ([ci.yml](.github/workflows/ci.yml)) and publishes the image to the GitHub Container Registry as `ghcr.io/refract-chat/gifgooder` ([release.yml](.github/workflows/release.yml)). `backend/` and `frontend/` have separate lockfiles, so they are checked in parallel (typecheck, tests and a build for the backend; typecheck and a build for the frontend).
 
-| Run                                    | Checks              | Image published                     |
-| -------------------------------------- | ------------------- | ----------------------------------- |
-| draft PR, or a PR into another branch  | what the PR touches | none                                |
-| ready PR into `main`                   | everything          | none                                |
-| tag `vX.Y.Z` on `main`                 | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
+| Run                                   | Checks              | Image published                     |
+| ------------------------------------- | ------------------- | ----------------------------------- |
+| draft PR, or a PR into another branch | what the PR touches | none                                |
+| ready PR into `main`                  | everything          | none                                |
+| tag `vX.Y.Z` on `main`                | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
 
 To release: tag a commit on `main` as `vX.Y.Z` and push the tag. Releases start at `v1.0.0`. The `:latest` and `:X.Y` tags move only after every check and build has passed and the new image has been smoke-tested (`sharp` loads, and the server reaches config validation, which catches missing production dependencies), so you can pin `DOCKER_TAG` to a minor such as `1.9` and still get its patches. A tag also creates a GitHub Release linking the image and the changes since the previous release. Nothing else publishes an image.
 
 [scripts/release.sh](scripts/release.sh) checks the tag before anything else runs: it must be `vX.Y.Z`, be on `main`, and be newer than every existing release, otherwise the workflow stops before anything is published. The version comes from the tag alone; the `version` in each `package.json` is not used. The script has its own tests (`node --test scripts/release.test.mjs`), which CI runs.
 
 The workflows need no secrets: they publish with the workflow's own token. A new package on the Container Registry is private by default, so after the first release make it public once (the package's settings → Change visibility) so that `docker compose pull` works without a login.
+
+### Security scanning
+
+[security.yml](.github/workflows/security.yml) runs on pull requests into `main`, on every push to `main`, and weekly, since new advisories appear without any code change. Findings go to the repository's **Security → Code scanning** tab, and a pull request gets a failing check when it adds a new one.
+
+| Scanner     | What it checks                                                                                     | When                                |
+| ----------- | -------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| CodeQL      | The TypeScript (backend and frontend) and the workflow files                                       | every run                           |
+| OSV-Scanner | Both `yarn.lock` files against osv.dev; on a pull request it fails only on vulnerabilities it adds | every run                           |
+| Trivy       | The `yarn.lock` files, Dockerfile misconfigurations and committed secrets                          | every run                           |
+| Trivy       | The built image, including the base image's Debian packages                                        | weekly, or run the workflow by hand |
+
+Accepted Trivy findings go in [.trivyignore.yaml](.trivyignore.yaml), each with a reason. Every action in the workflows is pinned to a commit SHA rather than a movable tag, and Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens one grouped pull request a week to update them. The workflow is CodeQL's advanced setup, so leave CodeQL's **default setup** off in the repository settings: GitHub rejects these results while it is on.
 
 ## Public submissions and review
 
@@ -132,29 +145,29 @@ Give servers a `user` token and call the API on behalf of your users. Keep `admi
 
 Base path `/api/v1`. Send `Authorization: Bearer <token>`. Errors are `{"error": {"code", "message"}}`.
 
-| Method & path                             | Role       | |
-| ----------------------------------------- | ---------- | --- |
-| `GET /healthz`                            | –          | Liveness; checks Redis. |
-| `GET /submissions/info`                   | –          | `{enabled, maxBytes, packs}` for the submit form. `packs` lists the packs a submitter may suggest (never NSFW). |
-| `POST /submissions`                       | –          | **Public.** Multipart: `file`, and optionally `name` (a title), `pack` (a suggestion), `description`, `terms`. Returns `201 {"status":"pending"}`. Rate limited (429) and capped (503). An unknown or NSFW pack is a 400. |
-| `GET /auth/me`                            | user       | Who the token belongs to. |
-| `GET /search?q=&limit=25&pos=0&packs=&exclude_packs=&include_nsfw=false` | user | Approved items only. Ranked by name (×3), terms (×2), description; prefix and small-typo tolerant. Empty `q` lists newest first. `packs` / `exclude_packs` narrow by pack (comma list or repeated); NSFW packs only with `include_nsfw=true`. Returns `{query, results, total, next}`; pass `next` back as `pos`. `limit` ≤ 50. |
-| `GET /packs`                              | user       | `{packs}`: every pack with `nsfw`, `count` and its metadata. |
-| `POST /packs`                             | admin      | `{id, name, description?, nsfw?}`. 409 if the id is taken. |
-| `PATCH /packs/:pack`                      | admin      | `{name?, description?, nsfw?}`. The id can't change. Takes effect on the next search. |
-| `DELETE /packs/:pack`                     | admin      | Only empty packs. The default pack can't be deleted (409). |
-| `GET /media/:guid`                        | user       | One approved item. |
-| `POST /media`                             | admin      | Multipart: `file`, `name`, `pack` (defaults to the default pack), `description`, `terms` (comma list or JSON array). Published immediately. 409 if the name is taken in that pack; 404 if the pack doesn't exist. |
-| `PATCH /media/:guid`                      | admin      | `{description?, terms?, pack?}`. Changing `pack` moves the item and keeps its `guid`. |
-| `PUT /media/:guid/file`                   | admin      | Multipart `file`: replace the image, keep everything else. |
-| `DELETE /media/:guid`                     | admin      | |
-| `GET /submissions`                        | admin      | The review queue, oldest first: `{submissions, total}`. Each has `suggestedPack`. |
-| `GET /submissions/:guid/media` · `/thumb` | admin      | A pending image (needs the token, so fetch it rather than using `<img src>`). |
-| `POST /submissions/:guid/approve`         | admin      | `{name, pack?, description?, terms?}` → the published item. `pack` defaults to the suggestion, then the default pack. 409 if the name is taken in that pack (the submission stays). |
-| `DELETE /submissions/:guid`               | admin      | Reject: delete a pending submission. |
-| `GET /library/export[?pack=]`             | admin      | Streams the whole library as a zip, or only the named packs. |
-| `POST /library/import[?overwrite=true]`   | admin      | Multipart `file` (zip). Returns `{imported, replaced, skipped[], packsCreated}`. |
-| `GET /media-files/:pack/:name.webp`       | **public** | An approved image. `:name.thumb.webp` is a small still. The flat `/media-files/:name.webp` form serves the default pack. |
+| Method & path                                                            | Role       |                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /healthz`                                                           | –          | Liveness; checks Redis.                                                                                                                                                                                                                                                                                                         |
+| `GET /submissions/info`                                                  | –          | `{enabled, maxBytes, packs}` for the submit form. `packs` lists the packs a submitter may suggest (never NSFW).                                                                                                                                                                                                                 |
+| `POST /submissions`                                                      | –          | **Public.** Multipart: `file`, and optionally `name` (a title), `pack` (a suggestion), `description`, `terms`. Returns `201 {"status":"pending"}`. Rate limited (429) and capped (503). An unknown or NSFW pack is a 400.                                                                                                       |
+| `GET /auth/me`                                                           | user       | Who the token belongs to.                                                                                                                                                                                                                                                                                                       |
+| `GET /search?q=&limit=25&pos=0&packs=&exclude_packs=&include_nsfw=false` | user       | Approved items only. Ranked by name (×3), terms (×2), description; prefix and small-typo tolerant. Empty `q` lists newest first. `packs` / `exclude_packs` narrow by pack (comma list or repeated); NSFW packs only with `include_nsfw=true`. Returns `{query, results, total, next}`; pass `next` back as `pos`. `limit` ≤ 50. |
+| `GET /packs`                                                             | user       | `{packs}`: every pack with `nsfw`, `count` and its metadata.                                                                                                                                                                                                                                                                    |
+| `POST /packs`                                                            | admin      | `{id, name, description?, nsfw?}`. 409 if the id is taken.                                                                                                                                                                                                                                                                      |
+| `PATCH /packs/:pack`                                                     | admin      | `{name?, description?, nsfw?}`. The id can't change. Takes effect on the next search.                                                                                                                                                                                                                                           |
+| `DELETE /packs/:pack`                                                    | admin      | Only empty packs. The default pack can't be deleted (409).                                                                                                                                                                                                                                                                      |
+| `GET /media/:guid`                                                       | user       | One approved item.                                                                                                                                                                                                                                                                                                              |
+| `POST /media`                                                            | admin      | Multipart: `file`, `name`, `pack` (defaults to the default pack), `description`, `terms` (comma list or JSON array). Published immediately. 409 if the name is taken in that pack; 404 if the pack doesn't exist.                                                                                                               |
+| `PATCH /media/:guid`                                                     | admin      | `{description?, terms?, pack?}`. Changing `pack` moves the item and keeps its `guid`.                                                                                                                                                                                                                                           |
+| `PUT /media/:guid/file`                                                  | admin      | Multipart `file`: replace the image, keep everything else.                                                                                                                                                                                                                                                                      |
+| `DELETE /media/:guid`                                                    | admin      |                                                                                                                                                                                                                                                                                                                                 |
+| `GET /submissions`                                                       | admin      | The review queue, oldest first: `{submissions, total}`. Each has `suggestedPack`.                                                                                                                                                                                                                                               |
+| `GET /submissions/:guid/media` · `/thumb`                                | admin      | A pending image (needs the token, so fetch it rather than using `<img src>`).                                                                                                                                                                                                                                                   |
+| `POST /submissions/:guid/approve`                                        | admin      | `{name, pack?, description?, terms?}` → the published item. `pack` defaults to the suggestion, then the default pack. 409 if the name is taken in that pack (the submission stays).                                                                                                                                             |
+| `DELETE /submissions/:guid`                                              | admin      | Reject: delete a pending submission.                                                                                                                                                                                                                                                                                            |
+| `GET /library/export[?pack=]`                                            | admin      | Streams the whole library as a zip, or only the named packs.                                                                                                                                                                                                                                                                    |
+| `POST /library/import[?overwrite=true]`                                  | admin      | Multipart `file` (zip). Returns `{imported, replaced, skipped[], packsCreated}`.                                                                                                                                                                                                                                                |
+| `GET /media-files/:pack/:name.webp`                                      | **public** | An approved image. `:name.thumb.webp` is a small still. The flat `/media-files/:name.webp` form serves the default pack.                                                                                                                                                                                                        |
 
 ```bash
 TOKEN=$(cd backend && yarn -s token:issue --role user --sub my-server)
@@ -225,7 +238,7 @@ Read from the environment. For local development the backend also reads `backend
 | `TRUST_PROXY_HEADER`                                                     | `X-Forwarded-For`        | The header carrying the client address, e.g. `CF-Connecting-IP`. For `X-Forwarded-For` the list is read from the right, skipping trusted proxies, so addresses a client prepends itself are never used. A header that doesn't resolve to a real IP is ignored.                      |
 | `REDIS_URL`                                                              | `redis://localhost:6390` | The default matches the dev compose file. The production stack defaults it to its bundled Redis (`redis://redis:6379`); set it in `docker/.env` to use an external one.                                                                                                             |
 | `DATA_DIR`                                                               | `./data`                 | Relative paths resolve from `backend/`. The production stack fixes this to `/data`, a bind mount of `docker/data/app/`.                                                                                                                                                             |
-| `DEFAULT_PACK`                                                           | `default`                | The pack that holds items uploaded without one. Created on startup if missing; can't be deleted.
+| `DEFAULT_PACK`                                                           | `default`                | The pack that holds items uploaded without one. Created on startup if missing; can't be deleted.                                                                                                                                                                                    |
 | `PUBLIC_SUBMISSIONS`                                                     | `true`                   | `false` turns the public form off.                                                                                                                                                                                                                                                  |
 | `MAX_SUBMISSION_MB` / `SUBMISSIONS_PER_HOUR` / `MAX_PENDING_SUBMISSIONS` | `10` / `10` / `200`      | See the table above.                                                                                                                                                                                                                                                                |
 | `MAX_UPLOAD_MB` / `MAX_IMPORT_MB`                                        | `25` / `1024`            | Per admin image upload / per library zip (compressed and uncompressed).                                                                                                                                                                                                             |
