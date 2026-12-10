@@ -91,9 +91,9 @@ GitHub Actions checks the code ([ci.yml](.github/workflows/ci.yml)) and publishe
 | ------------------------------------- | ------------------- | ----------------------------------- |
 | draft PR, or a PR into another branch | what the PR touches | none                                |
 | ready PR into `main`                  | everything          | none                                |
-| tag `vX.Y.Z` on `main`                | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
+| release `vX.Y.Z` on `main`            | everything          | `:X.Y.Z`, then `:X.Y` and `:latest` |
 
-To release: tag a commit on `main` as `vX.Y.Z` and push the tag. Releases start at `v1.0.0`. The `:latest` and `:X.Y` tags move only after every check and build has passed and the new image has been smoke-tested (`sharp` loads, and the server reaches config validation, which catches missing production dependencies), so you can pin `DOCKER_TAG` to a minor such as `1.9` and still get its patches. A tag also creates a GitHub Release linking the image and the changes since the previous release. Nothing else publishes an image.
+To release: on GitHub, draft a new release, create a new tag `vX.Y.Z` on `main` for it, write the notes and publish it. Publishing creates the tag, which starts the release workflow; saving a draft does not. The `:latest` and `:X.Y` tags move only after every check and build has passed and the new image has been smoke-tested (`sharp` loads, and the server reaches config validation, which catches missing production dependencies), so you can pin `DOCKER_TAG` to a minor such as `1.9` and still get its patches. Once they have moved, the workflow adds the image and a link to the changes since the previous release below your notes. Pushing a `vX.Y.Z` tag with no release also works: the workflow then creates the release itself. Nothing else publishes an image.
 
 [scripts/release.sh](scripts/release.sh) checks the tag before anything else runs: it must be `vX.Y.Z`, be on `main`, and be newer than every existing release, otherwise the workflow stops before anything is published. The version comes from the tag alone; the `version` in each `package.json` is not used. The script has its own tests (`node --test scripts/release.test.mjs`), which CI runs.
 
