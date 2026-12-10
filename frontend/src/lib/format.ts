@@ -5,25 +5,25 @@ export function formatBytes(n: number): string {
 }
 
 export function formatDuration(ms: number): string {
-  return ms === 0 ? 'still' : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
+  return ms === 0 ? "still" : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 }
 
 /** Lowercase slug matching the backend's `[a-z0-9][a-z0-9_-]{0,63}`. */
 export function slugify(input: string): string {
   return input
     .toLowerCase()
-    .replace(/\.[a-z0-9]+$/, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^[-_]+|[-_]+$/g, '')
+    .replace(/\.[a-z0-9]+$/, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "")
     .slice(0, 64)
-    .replace(/[-_]+$/, '');
+    .replace(/[-_]+$/, "");
 }
 
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
@@ -34,7 +34,7 @@ export function saveBlob(blob: Blob, filename: string) {
 
 export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return 'just now';
+  if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;

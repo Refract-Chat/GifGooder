@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { SessionProvider } from '../session';
-import { ToastProvider } from '../toast';
-import AdminApp from './AdminApp';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SessionProvider } from "../session";
+import { ToastProvider } from "../toast";
+import AdminApp from "./AdminApp";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 } },

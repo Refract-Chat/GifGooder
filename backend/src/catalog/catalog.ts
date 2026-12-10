@@ -1,15 +1,15 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
-import type { Logger } from 'pino';
-import { AppError, ConflictError, NotFoundError, ValidationError } from '../errors.js';
-import { snapshotLibrary, zipSnapshot } from '../library/exportLibrary.js';
-import type { StagedLibrary } from '../library/importLibrary.js';
-import { writeFileAtomic } from '../util/fs.js';
-import { KeyedMutex } from '../util/mutex.js';
-import { Gate } from '../util/semaphore.js';
-import { slugify } from '../util/slug.js';
-import type { DiskStore } from './diskStore.js';
-import type { MetaCache } from './metaCache.js';
+import { createHash, randomUUID } from "node:crypto";
+import { join } from "node:path";
+import type { Logger } from "pino";
+import { AppError, ConflictError, NotFoundError, ValidationError } from "../errors.js";
+import { snapshotLibrary, zipSnapshot } from "../library/exportLibrary.js";
+import type { StagedLibrary } from "../library/importLibrary.js";
+import { writeFileAtomic } from "../util/fs.js";
+import { KeyedMutex } from "../util/mutex.js";
+import { Gate } from "../util/semaphore.js";
+import { slugify } from "../util/slug.js";
+import type { DiskStore } from "./diskStore.js";
+import type { MetaCache } from "./metaCache.js";
 import {
   newPackInfo,
   normalizeTerms,
@@ -25,9 +25,9 @@ import {
   type SubmitInput,
   type UpdateMediaInput,
   type UpdatePackInput,
-} from './schema.js';
-import type { SearchIndex } from './searchIndex.js';
-import type { Transcoder, TranscodeResult } from './transcode.js';
+} from "./schema.js";
+import type { SearchIndex } from "./searchIndex.js";
+import type { Transcoder, TranscodeResult } from "./transcode.js";
 
 export interface CatalogDeps {
   store: DiskStore;
@@ -49,7 +49,7 @@ export interface LoadReport {
 }
 
 /** A search as the catalog takes it. Callers that don't filter by pack can leave the filters out. */
-export type SearchInput = Pick<SearchQuery, 'q' | 'limit' | 'pos'> & Partial<Pick<SearchQuery, 'include_nsfw' | 'packs' | 'exclude_packs'>>;
+export type SearchInput = Pick<SearchQuery, "q" | "limit" | "pos"> & Partial<Pick<SearchQuery, "include_nsfw" | "packs" | "exclude_packs">>;
 
 export interface SearchPage {
   results: MediaRecord[];
@@ -66,11 +66,11 @@ export interface ImportResult {
   packsCreated: number;
 }
 
-const sha256 = (buf: Buffer) => createHash('sha256').update(buf).digest('hex');
+const sha256 = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
 const now = () => new Date().toISOString();
 
 /** Every change to the library takes this lock. Names are unique within a pack, not across the library. */
-const LIBRARY = 'library';
+const LIBRARY = "library";
 
 /**
  * The one place that changes catalog state. Every mutation goes disk -> Redis cache ->
@@ -113,13 +113,13 @@ export class Catalog {
 
     const scan = await this.store.scanPacks();
     for (const p of scan.problems) {
-      this.log.warn({ path: p.path, reason: p.reason }, 'skipped on load');
+      this.log.warn({ path: p.path, reason: p.reason }, "skipped on load");
       skipped++;
     }
     this.packs = new Map(scan.packs.map((p) => [p.id, p]));
     // Created only if the directory is absent or was never a pack. A broken pack.json is never overwritten.
     if (!this.packs.has(this.defaultPack) && !scan.brokenPacks.includes(this.defaultPack)) {
-      const info = { ...newPackInfo(this.defaultPack), name: 'Default' };
+      const info = { ...newPackInfo(this.defaultPack), name: "Default" };
       await this.store.writePackInfo(info);
       this.packs.set(info.id, info);
     }
@@ -130,7 +130,7 @@ export class Catalog {
     for (const meta of scan.items) {
       let guid = meta.guid;
       if (!guid || seenGuids.has(guid)) {
-        if (guid) this.log.warn({ pack: meta.pack, name: meta.name, guid }, 'duplicate guid on disk; assigning a new one');
+        if (guid) this.log.warn({ pack: meta.pack, name: meta.name, guid }, "duplicate guid on disk; assigning a new one");
         guid = randomUUID();
         await this.store.writeMeta(meta.pack, { ...meta, guid });
       }
@@ -141,7 +141,7 @@ export class Catalog {
 
     const pending = await this.store.scanSubmissions();
     for (const p of pending.problems) {
-      this.log.warn({ path: p.path, reason: p.reason }, 'skipping submission');
+      this.log.warn({ path: p.path, reason: p.reason }, "skipping submission");
       skipped++;
     }
     this.submissions = new Map(pending.items.map((m) => [m.guid, m]));
@@ -185,9 +185,7 @@ export class Catalog {
   }
 
   listPacks(): PackItem[] {
-    return [...this.packs.values()]
-      .sort(byId)
-      .map((p) => ({ ...p, count: this.counts.get(p.id) ?? 0 }));
+    return [...this.packs.values()].sort(byId).map((p) => ({ ...p, count: this.counts.get(p.id) ?? 0 }));
   }
 
   /** The packs a public submitter may suggest: sfw only. */
@@ -227,7 +225,7 @@ export class Catalog {
   async deletePack(id: string): Promise<void> {
     await this.locks.run(LIBRARY, async () => {
       this.requirePack(id);
-      if (id === this.defaultPack) throw new ConflictError('The default pack cannot be deleted');
+      if (id === this.defaultPack) throw new ConflictError("The default pack cannot be deleted");
       if ((this.counts.get(id) ?? 0) > 0) {
         throw new ConflictError(`Pack "${id}" still holds media; move or delete its items first`);
       }
@@ -288,9 +286,14 @@ export class Catalog {
           result.skipped.push(`${pack}/${portable.name}`);
           continue;
         }
-        const prior = exists ? await this.store.readMeta(pack, portable.name).then((m) => m.guid, () => undefined) : undefined;
+        const prior = exists
+          ? await this.store.readMeta(pack, portable.name).then(
+              (m) => m.guid,
+              () => undefined,
+            )
+          : undefined;
         const meta: MediaMeta = { ...portable, guid: prior ?? randomUUID() };
-        await writeFileAtomic(join(staged.dir, 'media', pack, `${meta.name}.json`), JSON.stringify(meta, null, 2) + '\n');
+        await writeFileAtomic(join(staged.dir, "media", pack, `${meta.name}.json`), JSON.stringify(meta, null, 2) + "\n");
         await this.store.installFromStage(staged.dir, pack, meta.name);
         if (exists) {
           result.replaced++;
@@ -316,7 +319,7 @@ export class Catalog {
 
   getSubmission(guid: string): SubmissionMeta {
     const sub = this.submissions.get(guid);
-    if (!sub) throw new NotFoundError('Submission not found');
+    if (!sub) throw new NotFoundError("Submission not found");
     return sub;
   }
 
@@ -324,9 +327,9 @@ export class Catalog {
    * Accept an upload for review. Nothing here touches the library, the cache or the search index:
    * the item stays invisible to everyone but admins until `approveSubmission`.
    */
-  async addSubmission(input: SubmitInput, filePath: string, originalName = ''): Promise<SubmissionMeta> {
+  async addSubmission(input: SubmitInput, filePath: string, originalName = ""): Promise<SubmissionMeta> {
     const full = () =>
-      new AppError(503, 'submissions_full', 'Too many submissions are waiting for review right now. Please try again later.');
+      new AppError(503, "submissions_full", "Too many submissions are waiting for review right now. Please try again later.");
     if (this.submissions.size >= this.maxPending) throw full();
     if (input.pack) this.assertOpenToSubmissions(input.pack);
 
@@ -336,7 +339,7 @@ export class Catalog {
     const meta: SubmissionMeta = {
       guid: randomUUID(),
       name: slugify(input.name) || slugify(originalName),
-      pack: input.pack ?? '',
+      pack: input.pack ?? "",
       description: input.description,
       terms: normalizeTerms(input.terms),
       createdAt: now(),

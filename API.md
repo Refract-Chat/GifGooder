@@ -34,14 +34,14 @@ curl -s "$GIF_URL/api/v1/auth/me" -H "Authorization: Bearer $TOKEN"
 
 `GET /api/v1/search`
 
-| Query   | Default | Notes                                                              |
-| ------- | ------- | ------------------------------------------------------------------ |
-| `q`     | empty   | Search text. Empty lists everything, newest first.                 |
-| `limit` | `25`    | 1 to 50.                                                           |
-| `pos`   | `0`     | Offset. Pass the `next` value from the previous page.              |
-| `packs` | all sfw | Only these packs. Repeat the parameter or comma separate: `packs=memes,reactions`. |
-| `exclude_packs` | none | Never these packs. Same format as `packs`.                    |
-| `include_nsfw` | `false` | `true` to include NSFW packs. Without it they are never returned, even when named in `packs`. |
+| Query           | Default | Notes                                                                                         |
+| --------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `q`             | empty   | Search text. Empty lists everything, newest first.                                            |
+| `limit`         | `25`    | 1 to 50.                                                                                      |
+| `pos`           | `0`     | Offset. Pass the `next` value from the previous page.                                         |
+| `packs`         | all sfw | Only these packs. Repeat the parameter or comma separate: `packs=memes,reactions`.            |
+| `exclude_packs` | none    | Never these packs. Same format as `packs`.                                                    |
+| `include_nsfw`  | `false` | `true` to include NSFW packs. Without it they are never returned, even when named in `packs`. |
 
 ```bash
 # list the newest 10
@@ -54,9 +54,9 @@ curl -s "$GIF_URL/api/v1/search?q=facepalm&limit=5" -H "Authorization: Bearer $T
 ```jsonc
 {
   "query": "facepalm",
-  "results": [ /* media items, see below */ ],
-  "total": 42,     // all matches, not just this page
-  "next": "5"      // pass as ?pos=5 for the next page; null on the last page
+  "results": [/* media items, see below */],
+  "total": 42, // all matches, not just this page
+  "next": "5", // pass as ?pos=5 for the next page; null on the last page
 }
 ```
 
@@ -83,27 +83,27 @@ curl -s "$GIF_URL/api/v1/media/7ff308d5-4d12-42cf-b4a4-a88565377281" -H "Authori
 
 ```jsonc
 {
-  "guid": "7ff308d5-4d12-42cf-b4a4-a88565377281",  // store this to refer back to the item
-  "name": "facepalm",                               // unique within its pack, lowercase slug
-  "pack": "reactions",                             // the pack it belongs to
+  "guid": "7ff308d5-4d12-42cf-b4a4-a88565377281", // store this to refer back to the item
+  "name": "facepalm", // unique within its pack, lowercase slug
+  "pack": "reactions", // the pack it belongs to
   "description": "Captain face palm",
   "terms": ["disappointed", "picard"],
   "media": {
     "url": "https://gif.example.com/media-files/reactions/facepalm.webp",
-    "width": 320,       // size of a single frame
+    "width": 320, // size of a single frame
     "height": 240,
     "frames": 8,
     "durationMs": 640,
     "bytes": 18800,
-    "format": "webp"
+    "format": "webp",
   },
   "thumb": {
     "url": "https://gif.example.com/media-files/reactions/facepalm.thumb.webp",
     "width": 200,
-    "height": 150
+    "height": 150,
   },
   "createdAt": "2026-10-01T00:00:00.000Z",
-  "updatedAt": "2026-10-01T00:00:00.000Z"
+  "updatedAt": "2026-10-01T00:00:00.000Z",
 }
 ```
 
@@ -112,7 +112,7 @@ curl -s "$GIF_URL/api/v1/media/7ff308d5-4d12-42cf-b4a4-a88565377281" -H "Authori
 The image URLs in `media.url` and `thumb.url` are **public**: no token needed, so they work directly in `<img src>` or `curl`.
 
 ```html
-<img src="https://gif.example.com/media-files/reactions/facepalm.webp" width="320" height="240">
+<img src="https://gif.example.com/media-files/reactions/facepalm.webp" width="320" height="240" />
 ```
 
 ```bash
@@ -133,12 +133,12 @@ Failures return JSON in this shape:
 { "error": { "code": "unauthorized", "message": "Missing or invalid token" } }
 ```
 
-| Status | Code            | Meaning                                                       |
-| ------ | --------------- | ------------------------------------------------------------- |
+| Status | Code              | Meaning                                                            |
+| ------ | ----------------- | ------------------------------------------------------------------ |
 | 400    | `invalid_request` | Bad query or body, e.g. `limit=500` or a `guid` that isn't a UUID. |
-| 401    | `unauthorized`  | No token, or it is invalid, expired or revoked.               |
-| 403    | `forbidden`     | The token's role is too low (the endpoint needs `admin`).     |
-| 404    | `not_found`     | No such item or route.                                        |
-| 503    | `unavailable`   | The token store (Redis) is down. Retry shortly.               |
+| 401    | `unauthorized`    | No token, or it is invalid, expired or revoked.                    |
+| 403    | `forbidden`       | The token's role is too low (the endpoint needs `admin`).          |
+| 404    | `not_found`       | No such item or route.                                             |
+| 503    | `unavailable`     | The token store (Redis) is down. Retry shortly.                    |
 
 Everything else (uploading, editing, review queue, import/export) is admin-only and listed in the [README](README.md#api).

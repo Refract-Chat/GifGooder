@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   dir:
-    description: The project to install, backend or frontend.
+    description: The project to install, backend or frontend, or . for the repository root (Prettier).
     required: true
 
 runs:

@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { NotFoundError } from '../errors.js';
-import { pathExists, writeFileAtomic } from '../util/fs.js';
+import { randomUUID } from "node:crypto";
+import { copyFile, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
+import { NotFoundError } from "../errors.js";
+import { pathExists, writeFileAtomic } from "../util/fs.js";
 import {
   diskMediaMetaSchema,
   newPackInfo,
@@ -13,9 +13,24 @@ import {
   type MediaMeta,
   type PackInfo,
   type SubmissionMeta,
-} from './schema.js';
+} from "./schema.js";
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The files an item has in its pack directory: `<name>.webp`, `<name>.thumb.webp` and `<name>.json`. */
+const MEDIA_FILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}\.(webp|thumb\.webp|json)$/;
+
+/**
+ * `name` as a path inside `dir`, refusing anything that would resolve elsewhere. Every path built from
+ * a pack id, item name or submission id goes through here, after the id itself has been checked
+ * against its pattern: the patterns define what a valid id is, and this makes sure no id, valid or
+ * not, can reach outside DATA_DIR.
+ */
+export function inside(dir: string, name: string): string {
+  const base = resolve(dir);
+  const path = resolve(base, name);
+  if (!path.startsWith(base + sep)) throw new Error(`refusing a path outside ${base}: "${name}"`);
+  return path;
+}
 
 export interface MediaFiles {
   media: Buffer;
@@ -57,9 +72,9 @@ export class DiskStore {
   readonly tmpDir: string;
 
   constructor(readonly dataDir: string) {
-    this.mediaDir = join(dataDir, 'media');
-    this.submissionsDir = join(dataDir, 'submissions');
-    this.tmpDir = join(dataDir, '.tmp');
+    this.mediaDir = join(dataDir, "media");
+    this.submissionsDir = join(dataDir, "submissions");
+    this.tmpDir = join(dataDir, ".tmp");
   }
 
   /** Create directories and clear leftovers from any interrupted operation. */
@@ -67,17 +82,17 @@ export class DiskStore {
     await mkdir(this.mediaDir, { recursive: true });
     await mkdir(this.submissionsDir, { recursive: true });
     await rm(this.tmpDir, { recursive: true, force: true });
-    await mkdir(join(this.tmpDir, 'uploads'), { recursive: true });
+    await mkdir(join(this.tmpDir, "uploads"), { recursive: true });
   }
 
   get uploadsDir(): string {
-    return join(this.tmpDir, 'uploads');
+    return join(this.tmpDir, "uploads");
   }
 
   /** A fresh directory under `.tmp` shaped like an export zip, for staging an import. */
   async newStagingDir(): Promise<string> {
     const dir = join(this.tmpDir, `stage-${randomUUID()}`);
-    await mkdir(join(dir, 'media'), { recursive: true });
+    await mkdir(join(dir, "media"), { recursive: true });
     return dir;
   }
 
@@ -85,7 +100,7 @@ export class DiskStore {
 
   packDir(pack: string): string {
     if (!SLUG_RE.test(pack)) throw new Error(`invalid pack id "${pack}"`);
-    return join(this.mediaDir, pack);
+    return inside(this.mediaDir, pack);
   }
 
   /**
@@ -107,18 +122,21 @@ export class DiskStore {
       });
     }
 
-    for (const dir of entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    for (const dir of entries
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort()) {
       const path = join(this.mediaDir, dir);
       if (!SLUG_RE.test(dir)) {
-        problems.push({ path, reason: 'directory name is not a valid pack id' });
+        problems.push({ path, reason: "directory name is not a valid pack id" });
         continue;
       }
 
-      const infoPath = join(path, 'pack.json');
+      const infoPath = join(path, "pack.json");
       let info: PackInfo;
       if (await pathExists(infoPath)) {
         try {
-          info = packInfoSchema.parse(JSON.parse(await readFile(infoPath, 'utf8')));
+          info = packInfoSchema.parse(JSON.parse(await readFile(infoPath, "utf8")));
         } catch (err) {
           problems.push({ path: infoPath, reason: `pack.json is unreadable (${(err as Error).message}); its items were not loaded` });
           brokenPacks.push(dir);
@@ -134,10 +152,10 @@ export class DiskStore {
       }
       packs.push(info);
 
-      for (const file of (await readdir(path)).filter((f) => f.endsWith('.json') && f !== 'pack.json').sort()) {
+      for (const file of (await readdir(path)).filter((f) => f.endsWith(".json") && f !== "pack.json").sort()) {
         const sidecar = join(path, file);
         try {
-          const meta = diskMediaMetaSchema.parse(JSON.parse(await readFile(sidecar, 'utf8')));
+          const meta = diskMediaMetaSchema.parse(JSON.parse(await readFile(sidecar, "utf8")));
           if (`${meta.name}.json` !== file) throw new Error(`name "${meta.name}" does not match file name`);
           for (const f of [`${meta.name}.webp`, `${meta.name}.thumb.webp`]) {
             if (!(await pathExists(join(path, f)))) throw new Error(`missing ${f}`);
@@ -153,7 +171,7 @@ export class DiskStore {
 
   async writePackInfo(info: PackInfo): Promise<void> {
     await mkdir(this.packDir(info.id), { recursive: true });
-    await writeFileAtomic(join(this.packDir(info.id), 'pack.json'), JSON.stringify(info, null, 2) + '\n');
+    await writeFileAtomic(join(this.packDir(info.id), "pack.json"), JSON.stringify(info, null, 2) + "\n");
   }
 
   /** Remove a pack's directory. The caller has checked that it holds no items. */
@@ -163,8 +181,10 @@ export class DiskStore {
 
   // ---- library media ----
 
+  /** One of an item's files (`<name>.webp`, `<name>.thumb.webp` or `<name>.json`) in its pack. */
   mediaPath(pack: string, file: string): string {
-    return join(this.packDir(pack), file);
+    if (!MEDIA_FILE_RE.test(file)) throw new Error(`invalid media file name "${file}"`);
+    return inside(this.packDir(pack), file);
   }
 
   async mediaExists(pack: string, name: string): Promise<boolean> {
@@ -173,7 +193,7 @@ export class DiskStore {
 
   async readMeta(pack: string, name: string): Promise<DiskMediaMeta> {
     try {
-      return diskMediaMetaSchema.parse(JSON.parse(await readFile(this.mediaPath(pack, `${name}.json`), 'utf8')));
+      return diskMediaMetaSchema.parse(JSON.parse(await readFile(this.mediaPath(pack, `${name}.json`), "utf8")));
     } catch {
       throw new NotFoundError(`Media "${name}" not found`);
     }
@@ -183,7 +203,7 @@ export class DiskStore {
   async writeMeta(pack: string, meta: MediaMeta | DiskMediaMeta): Promise<void> {
     await mkdir(this.packDir(pack), { recursive: true });
     const sidecar = diskMediaMetaSchema.parse(meta);
-    await writeFileAtomic(this.mediaPath(pack, `${sidecar.name}.json`), JSON.stringify(sidecar, null, 2) + '\n');
+    await writeFileAtomic(this.mediaPath(pack, `${sidecar.name}.json`), JSON.stringify(sidecar, null, 2) + "\n");
   }
 
   /** Write images first, sidecar last: a sidecar on disk implies a complete item. */
@@ -217,16 +237,20 @@ export class DiskStore {
   /** Move one staged item (staged under `media/<pack>/`) into the library. Rename replaces atomically. Sidecar last. */
   async installFromStage(stageDir: string, pack: string, name: string): Promise<void> {
     await mkdir(this.packDir(pack), { recursive: true });
-    for (const ext of ['webp', 'thumb.webp', 'json']) {
-      await rename(join(stageDir, 'media', pack, `${name}.${ext}`), this.mediaPath(pack, `${name}.${ext}`));
+    for (const ext of ["webp", "thumb.webp", "json"]) {
+      await rename(join(stageDir, "media", pack, `${name}.${ext}`), this.mediaPath(pack, `${name}.${ext}`));
     }
   }
 
   // ---- submissions (awaiting review; not part of the library) ----
 
-  submissionPath(guid: string, file: 'media.webp' | 'thumb.webp' | 'submission.json'): string {
+  submissionDir(guid: string): string {
     if (!GUID_RE.test(guid)) throw new Error(`invalid submission id "${guid}"`);
-    return join(this.submissionsDir, guid, file);
+    return inside(this.submissionsDir, guid);
+  }
+
+  submissionPath(guid: string, file: "media.webp" | "thumb.webp" | "submission.json"): string {
+    return join(this.submissionDir(guid), file);
   }
 
   async scanSubmissions(): Promise<{ items: SubmissionMeta[]; problems: ScanProblem[] }> {
@@ -236,16 +260,16 @@ export class DiskStore {
       if (!entry.isDirectory() || !GUID_RE.test(entry.name)) continue;
       const dir = join(this.submissionsDir, entry.name);
       try {
-        const meta = submissionMetaSchema.parse(JSON.parse(await readFile(join(dir, 'submission.json'), 'utf8')));
-        if (meta.guid !== entry.name) throw new Error('guid does not match directory');
-        for (const f of ['media.webp', 'thumb.webp']) {
+        const meta = submissionMetaSchema.parse(JSON.parse(await readFile(join(dir, "submission.json"), "utf8")));
+        if (meta.guid !== entry.name) throw new Error("guid does not match directory");
+        for (const f of ["media.webp", "thumb.webp"]) {
           if (!(await pathExists(join(dir, f)))) throw new Error(`missing ${f}`);
         }
         items.push(meta);
       } catch (err) {
         problems.push({ path: dir, reason: (err as Error).message });
         // No sidecar means the write never finished and was never acknowledged, so drop it.
-        if (!(await pathExists(join(dir, 'submission.json')))) await rm(dir, { recursive: true, force: true });
+        if (!(await pathExists(join(dir, "submission.json")))) await rm(dir, { recursive: true, force: true });
       }
     }
     return { items, problems };
@@ -253,20 +277,19 @@ export class DiskStore {
 
   /** Images first, sidecar last: a sidecar on disk implies a complete submission. */
   async writeSubmission(meta: SubmissionMeta, files: MediaFiles): Promise<void> {
-    await mkdir(join(this.submissionsDir, meta.guid), { recursive: true });
+    await mkdir(this.submissionDir(meta.guid), { recursive: true });
     try {
-      await writeFileAtomic(this.submissionPath(meta.guid, 'media.webp'), files.media);
-      await writeFileAtomic(this.submissionPath(meta.guid, 'thumb.webp'), files.thumb);
-      await writeFileAtomic(this.submissionPath(meta.guid, 'submission.json'), JSON.stringify(meta, null, 2) + '\n');
+      await writeFileAtomic(this.submissionPath(meta.guid, "media.webp"), files.media);
+      await writeFileAtomic(this.submissionPath(meta.guid, "thumb.webp"), files.thumb);
+      await writeFileAtomic(this.submissionPath(meta.guid, "submission.json"), JSON.stringify(meta, null, 2) + "\n");
     } catch (err) {
-      await rm(join(this.submissionsDir, meta.guid), { recursive: true, force: true });
+      await rm(this.submissionDir(meta.guid), { recursive: true, force: true });
       throw err;
     }
   }
 
   async deleteSubmission(guid: string): Promise<void> {
-    this.submissionPath(guid, 'submission.json'); // validates the id before it reaches a path
-    await rm(join(this.submissionsDir, guid), { recursive: true, force: true });
+    await rm(this.submissionDir(guid), { recursive: true, force: true });
   }
 
   /**
@@ -276,8 +299,8 @@ export class DiskStore {
    */
   async promoteSubmission(guid: string, pack: string, meta: MediaMeta): Promise<void> {
     await mkdir(this.packDir(pack), { recursive: true });
-    await copyFile(this.submissionPath(guid, 'media.webp'), this.mediaPath(pack, `${meta.name}.webp`));
-    await copyFile(this.submissionPath(guid, 'thumb.webp'), this.mediaPath(pack, `${meta.name}.thumb.webp`));
+    await copyFile(this.submissionPath(guid, "media.webp"), this.mediaPath(pack, `${meta.name}.webp`));
+    await copyFile(this.submissionPath(guid, "thumb.webp"), this.mediaPath(pack, `${meta.name}.thumb.webp`));
     await this.writeMeta(pack, meta);
     await this.deleteSubmission(guid);
   }

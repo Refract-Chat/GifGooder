@@ -16,7 +16,7 @@ frontend/   Vite + React: the public submit page (/) and the admin app (/admin)
 docker/     Dockerfile, the production compose file, and the production config (.env) and data (data/)
 ```
 
-`backend/` and `frontend/` are independent projects, each with its own `package.json` and `yarn.lock`. There is nothing to install or run at the repo root.
+`backend/` and `frontend/` are independent projects, each with its own `package.json` and `yarn.lock`. The repo root has its own small `package.json` too, but only for Prettier, which formats the whole repository.
 
 ## Local development
 
@@ -50,6 +50,10 @@ cd backend && yarn -s token:issue --role admin --sub you
 ```
 
 Other backend commands: `yarn test`, `yarn typecheck`, `yarn build`, and `yarn start` (runs the built backend, which also serves the UI when `frontend/` has been built with `yarn build`). The frontend has `yarn build` and `yarn typecheck`.
+
+Formatting is [Prettier](https://prettier.io), configured in [.prettierrc.json](.prettierrc.json) and run from the repo root over every file git tracks: `yarn install` once at the root, then `yarn format` to rewrite files, or `yarn format:check` to see what would change. CI fails on anything unformatted. Editors with a Prettier extension pick up the same config.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(api): …`); see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Docker (production)
 
@@ -169,6 +173,8 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>`. Errors are `{"error":
 | `POST /library/import[?overwrite=true]`                                  | admin      | Multipart `file` (zip). Returns `{imported, replaced, skipped[], packsCreated}`.                                                                                                                                                                                                                                                |
 | `GET /media-files/:pack/:name.webp`                                      | **public** | An approved image. `:name.thumb.webp` is a small still. The flat `/media-files/:name.webp` form serves the default pack.                                                                                                                                                                                                        |
 
+The admin operations that do heavy work are rate limited per token: 60 image uploads a minute (`POST /media` and `PUT /media/:guid/file` together), and 10 library imports and exports a minute (together). Over the limit is a `429` with `Retry-After`. Load many images through a library import rather than one upload each. Search and the other reads have no limit, and media files are served directly.
+
 ```bash
 TOKEN=$(cd backend && yarn -s token:issue --role user --sub my-server)
 curl -s "http://localhost:3000/api/v1/search?q=facepalm&limit=5" -H "Authorization: Bearer $TOKEN"
@@ -250,7 +256,7 @@ Read from the environment. For local development the backend also reads `backend
 
 Every mutation goes through `Catalog` ([backend/src/catalog/catalog.ts](backend/src/catalog/catalog.ts)), which writes disk first, then the Redis cache, then the search index, serialised by a single library lock. The search index ([searchIndex.ts](backend/src/catalog/searchIndex.ts)) and transcoder ([transcode.ts](backend/src/catalog/transcode.ts)) sit behind small interfaces, so swapping MiniSearch for Meilisearch/RediSearch, or adding ffmpeg for mp4/webm input, doesn't touch the routes.
 
-Known limits of this MVP: single instance only (the search index is in-process and locks are in-memory); image input only (GIF, WebP, PNG, JPEG); no media rename (delete and re-add); an export that races a delete of the same item can truncate; no per-token rate limiting, so a server submitting on behalf of many users shares one IP's hourly budget.
+Known limits of this MVP: single instance only (the search index is in-process and locks are in-memory); image input only (GIF, WebP, PNG, JPEG); no media rename (delete and re-add); an export that races a delete of the same item can truncate; public submissions are limited per IP rather than per token, so a server submitting on behalf of many users shares one IP's hourly budget; the admin rate limits are counted in memory, so a restart resets them.
 
 ## License
 

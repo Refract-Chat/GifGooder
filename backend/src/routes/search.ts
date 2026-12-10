@@ -1,11 +1,11 @@
-import { Router } from 'express';
-import type { Catalog } from '../catalog/catalog.js';
-import { searchQuery, toMediaItem } from '../catalog/schema.js';
-import { parse } from '../http.js';
+import { Router } from "express";
+import type { Catalog } from "../catalog/catalog.js";
+import { searchQuery, toMediaItem } from "../catalog/schema.js";
+import { parse } from "../http.js";
 
 export function searchRoutes(catalog: Catalog, baseUrl: string): Router {
   const r = Router();
-  r.get('/search', async (req, res) => {
+  r.get("/search", async (req, res) => {
     const query = parse(searchQuery, req.query);
     const page = await catalog.search(query);
     res.json({

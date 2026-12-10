@@ -6,6 +6,6 @@ export function parseDurationSeconds(input: string): number {
   if (!m) throw new Error(`Invalid duration "${input}" (expected e.g. 30d, 12h, 45m, 90s)`);
   const n = Number(m[1]);
   const secs = n * (m[2] ? UNITS[m[2].toLowerCase()]! : 1);
-  if (secs <= 0) throw new Error('Duration must be greater than zero');
+  if (secs <= 0) throw new Error("Duration must be greater than zero");
   return secs;
 }

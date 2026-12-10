@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-type Kind = 'info' | 'success' | 'error';
+type Kind = "info" | "success" | "error";
 interface Toast {
   id: number;
   kind: Kind;
@@ -20,11 +20,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const next = useRef(1);
 
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-  const show = useCallback<ToastApi['show']>(
+  const show = useCallback<ToastApi["show"]>(
     (kind, text, opts) => {
       const id = next.current++;
       setToasts((t) => [...t, { id, kind, text }]);
-      if (!opts?.sticky) setTimeout(() => dismiss(id), kind === 'error' ? 7000 : 4000);
+      if (!opts?.sticky) setTimeout(() => dismiss(id), kind === "error" ? 7000 : 4000);
       return id;
     },
     [dismiss],
@@ -47,6 +47,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function useToast(): ToastApi {
   const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useToast outside ToastProvider');
+  if (!ctx) throw new Error("useToast outside ToastProvider");
   return ctx;
 }

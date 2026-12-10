@@ -1,5 +1,5 @@
-import MiniSearch from 'minisearch';
-import type { MediaRecord } from './schema.js';
+import MiniSearch from "minisearch";
+import type { MediaRecord } from "./schema.js";
 
 export interface SearchOptions {
   q: string;
@@ -35,7 +35,7 @@ const toDoc = (r: MediaRecord): Doc => ({
   guid: r.guid,
   pack: r.pack,
   name: r.name,
-  terms: r.terms.join(' '),
+  terms: r.terms.join(" "),
   description: r.description,
   createdAt: r.createdAt,
 });
@@ -47,10 +47,10 @@ export class MiniSearchIndex implements SearchIndex {
 
   private createIndex() {
     return new MiniSearch<Doc>({
-      idField: 'guid',
-      fields: ['name', 'terms', 'description'],
+      idField: "guid",
+      fields: ["name", "terms", "description"],
       // `pack` is not searched, but it is stored so a filter can read it without touching the cache.
-      storeFields: ['pack'],
+      storeFields: ["pack"],
       searchOptions: { boost: { name: 3, terms: 2 }, prefix: true, fuzzy: 0.2 },
     });
   }

@@ -1,10 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { api } from '../api/client';
-import { saveBlob } from '../lib/format';
-import { useImportLibrary } from '../lib/useImportLibrary';
-import { useToast } from '../toast';
-import { Modal } from './Modal';
+import { useMutation } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { api } from "../api/client";
+import { saveBlob } from "../lib/format";
+import { useImportLibrary } from "../lib/useImportLibrary";
+import { useToast } from "../toast";
+import { Modal } from "./Modal";
 
 /** Move the whole library between instances as a zip. */
 export function LibraryDialog({ total, onClose }: { total: number; onClose: () => void }) {
@@ -18,7 +18,7 @@ export function LibraryDialog({ total, onClose }: { total: number; onClose: () =
     mutationFn: async () => {
       saveBlob(await api.exportLibrary(), `gifgooder-library-${new Date().toISOString().slice(0, 10)}.zip`);
     },
-    onError: (err) => toast.show('error', err.message),
+    onError: (err) => toast.show("error", err.message),
   });
 
   return (
@@ -29,9 +29,11 @@ export function LibraryDialog({ total, onClose }: { total: number; onClose: () =
       </p>
 
       <h3>Export</h3>
-      <p className="small muted">{total} item{total === 1 ? '' : 's'} in the library.</p>
+      <p className="small muted">
+        {total} item{total === 1 ? "" : "s"} in the library.
+      </p>
       <button className="btn btn-primary" onClick={() => exportLibrary.mutate()} disabled={exportLibrary.isPending || total === 0}>
-        {exportLibrary.isPending ? 'Preparing…' : 'Download library (.zip)'}
+        {exportLibrary.isPending ? "Preparing…" : "Download library (.zip)"}
       </button>
 
       <h3>Import</h3>
@@ -45,7 +47,7 @@ export function LibraryDialog({ total, onClose }: { total: number; onClose: () =
       </label>
       <div className="row">
         <button className="btn" disabled={importing} onClick={() => fileInput.current?.click()}>
-          {importing ? 'Importing…' : 'Choose a zip to import…'}
+          {importing ? "Importing…" : "Choose a zip to import…"}
         </button>
       </div>
       <p className="small muted">You can also drop a library zip anywhere on the page (existing names are skipped).</p>
@@ -56,7 +58,7 @@ export function LibraryDialog({ total, onClose }: { total: number; onClose: () =
         hidden
         onChange={async (e) => {
           const f = e.target.files?.[0];
-          e.target.value = '';
+          e.target.value = "";
           if (!f) return;
           setImporting(true);
           await importLibrary(f, { overwrite });

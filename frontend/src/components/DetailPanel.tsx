@@ -1,24 +1,16 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { api } from '../api/client';
-import type { MediaItem } from '../api/types';
-import { formatBytes, formatDuration } from '../lib/format';
-import { usePacks } from '../lib/usePacks';
-import { useToast } from '../toast';
-import { PackSelect } from './PackSelect';
-import { TermsInput } from './TermsInput';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../api/client";
+import type { MediaItem } from "../api/types";
+import { formatBytes, formatDuration } from "../lib/format";
+import { usePacks } from "../lib/usePacks";
+import { useToast } from "../toast";
+import { PackSelect } from "./PackSelect";
+import { TermsInput } from "./TermsInput";
 
 const sameTerms = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
-export function DetailPanel({
-  item,
-  canEdit,
-  onClose,
-}: {
-  item: MediaItem;
-  canEdit: boolean;
-  onClose: () => void;
-}) {
+export function DetailPanel({ item, canEdit, onClose }: { item: MediaItem; canEdit: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -34,13 +26,13 @@ export function DetailPanel({
     setConfirmDelete(false);
   }, [item.guid, item.updatedAt]);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['search'] });
-  const fail = (err: Error) => toast.show('error', err.message);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["search"] });
+  const fail = (err: Error) => toast.show("error", err.message);
 
   const save = useMutation({
     mutationFn: () => api.updateMedia(item.guid, { terms, description }),
     onSuccess: () => {
-      toast.show('success', 'Saved');
+      toast.show("success", "Saved");
       return refresh();
     },
     onError: fail,
@@ -48,7 +40,7 @@ export function DetailPanel({
   const replace = useMutation({
     mutationFn: (file: File) => api.replaceFile(item.guid, file),
     onSuccess: () => {
-      toast.show('success', 'Image replaced');
+      toast.show("success", "Image replaced");
       return refresh();
     },
     onError: fail,
@@ -56,7 +48,7 @@ export function DetailPanel({
   const movePack = useMutation({
     mutationFn: (pack: string) => api.updateMedia(item.guid, { pack }),
     onSuccess: () => {
-      toast.show('success', 'Moved to another pack');
+      toast.show("success", "Moved to another pack");
       return refresh();
     },
     onError: fail,
@@ -64,7 +56,7 @@ export function DetailPanel({
   const remove = useMutation({
     mutationFn: () => api.deleteMedia(item.guid),
     onSuccess: async () => {
-      toast.show('success', `Deleted ${item.name}`);
+      toast.show("success", `Deleted ${item.name}`);
       onClose();
       await qc.invalidateQueries();
     },
@@ -74,8 +66,8 @@ export function DetailPanel({
   const dirty = description !== item.description || !sameTerms(terms, item.terms);
   const copy = (text: string, what: string) =>
     navigator.clipboard?.writeText(text).then(
-      () => toast.show('info', `${what} copied`),
-      () => toast.show('error', 'Could not copy'),
+      () => toast.show("info", `${what} copied`),
+      () => toast.show("error", "Could not copy"),
     );
 
   return (
@@ -114,10 +106,10 @@ export function DetailPanel({
       />
 
       <div className="row">
-        <button className="btn" onClick={() => copy(item.media.url, 'URL')}>
+        <button className="btn" onClick={() => copy(item.media.url, "URL")}>
           Copy URL
         </button>
-        <button className="btn" onClick={() => copy(item.guid, 'ID')}>
+        <button className="btn" onClick={() => copy(item.guid, "ID")}>
           Copy ID
         </button>
       </div>
@@ -133,21 +125,17 @@ export function DetailPanel({
         onChange={(e) => setDescription(e.target.value)}
         readOnly={!canEdit}
         maxLength={1000}
-        placeholder={canEdit ? 'What is happening in this reaction?' : ''}
+        placeholder={canEdit ? "What is happening in this reaction?" : ""}
       />
 
       {canEdit && (
         <>
           <div className="row">
             <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? 'Saving…' : 'Save changes'}
+              {save.isPending ? "Saving…" : "Save changes"}
             </button>
-            <button
-              className="btn"
-              disabled={replace.isPending}
-              onClick={() => fileInput.current?.click()}
-            >
-              {replace.isPending ? 'Uploading…' : 'Replace image'}
+            <button className="btn" disabled={replace.isPending} onClick={() => fileInput.current?.click()}>
+              {replace.isPending ? "Uploading…" : "Replace image"}
             </button>
             <input
               ref={fileInput}
@@ -156,7 +144,7 @@ export function DetailPanel({
               hidden
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                e.target.value = '';
+                e.target.value = "";
                 if (f) replace.mutate(f);
               }}
             />

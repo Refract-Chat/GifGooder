@@ -1,13 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { ApiError, api } from '../api/client';
-import type { SubmissionItem } from '../api/types';
-import { SLUG_RE, formatBytes, formatDuration, timeAgo } from '../lib/format';
-import { pickDefaultPack, usePacks } from '../lib/usePacks';
-import { useToast } from '../toast';
-import { AuthImage } from './AuthImage';
-import { PackSelect } from './PackSelect';
-import { TermsInput } from './TermsInput';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ApiError, api } from "../api/client";
+import type { SubmissionItem } from "../api/types";
+import { SLUG_RE, formatBytes, formatDuration, timeAgo } from "../lib/format";
+import { pickDefaultPack, usePacks } from "../lib/usePacks";
+import { useToast } from "../toast";
+import { AuthImage } from "./AuthImage";
+import { PackSelect } from "./PackSelect";
+import { TermsInput } from "./TermsInput";
 
 /**
  * The moderation queue: everything submitted through the public form, oldest first. The reviewer
@@ -42,21 +42,24 @@ export function ReviewView({ items, loading }: { items: SubmissionItem[]; loadin
   return (
     <div className="content with-panel">
       <main className="results">
-        <p className="count muted small">
-          {items.length} waiting, oldest first
-        </p>
+        <p className="count muted small">{items.length} waiting, oldest first</p>
         <div className="grid">
           {items.map((s) => (
             <button
               key={s.guid}
-              className={`card${s.guid === selected ? ' card-selected' : ''}`}
+              className={`card${s.guid === selected ? " card-selected" : ""}`}
               onClick={() => setSelected(s.guid)}
-              title={s.description || s.suggestedName}
-            >
+              title={s.description || s.suggestedName}>
               <span className="card-img">
-                <AuthImage guid={s.guid} kind="thumb" width={s.width} height={s.height} alt={s.description || s.suggestedName || 'submission'} />
+                <AuthImage
+                  guid={s.guid}
+                  kind="thumb"
+                  width={s.width}
+                  height={s.height}
+                  alt={s.description || s.suggestedName || "submission"}
+                />
               </span>
-              <span className="card-name">{s.suggestedName || 'untitled'}</span>
+              <span className="card-name">{s.suggestedName || "untitled"}</span>
               <span className="card-pack">
                 {s.width}×{s.height} · {timeAgo(s.createdAt)}
               </span>
@@ -83,25 +86,25 @@ function ReviewPanel({ item, onResolved }: { item: SubmissionItem; onResolved: (
   const pack = packChoice || pickDefaultPack(packs.data);
 
   const nameOk = SLUG_RE.test(name);
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['submissions'] }), qc.invalidateQueries({ queryKey: ['search'] })]);
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["submissions"] }), qc.invalidateQueries({ queryKey: ["search"] })]);
 
   const approve = useMutation({
     mutationFn: () => api.approveSubmission(item.guid, { name, description, terms, pack }),
     onSuccess: async (m) => {
-      toast.show('success', `Approved “${m.name}”`);
+      toast.show("success", `Approved “${m.name}”`);
       onResolved();
       await refresh();
     },
-    onError: (err) => setError(err instanceof ApiError || err instanceof Error ? err.message : 'Could not approve'),
+    onError: (err) => setError(err instanceof ApiError || err instanceof Error ? err.message : "Could not approve"),
   });
   const reject = useMutation({
     mutationFn: () => api.rejectSubmission(item.guid),
     onSuccess: async () => {
-      toast.show('info', 'Rejected and deleted');
+      toast.show("info", "Rejected and deleted");
       onResolved();
       await refresh();
     },
-    onError: (err) => toast.show('error', err.message),
+    onError: (err) => toast.show("error", err.message),
   });
   const busy = approve.isPending || reject.isPending;
 
@@ -113,7 +116,7 @@ function ReviewPanel({ item, onResolved }: { item: SubmissionItem; onResolved: (
       </div>
 
       <div className="preview">
-        <AuthImage guid={item.guid} kind="media" width={item.width} height={item.height} alt={item.description || 'submission preview'} />
+        <AuthImage guid={item.guid} kind="media" width={item.width} height={item.height} alt={item.description || "submission preview"} />
       </div>
       <dl className="facts">
         <dt>Size</dt>
@@ -129,7 +132,7 @@ function ReviewPanel({ item, onResolved }: { item: SubmissionItem; onResolved: (
       <label htmlFor="rv-name">Name (unique in the library)</label>
       <input
         id="rv-name"
-        className={`mono${name && !nameOk ? ' invalid' : ''}`}
+        className={`mono${name && !nameOk ? " invalid" : ""}`}
         value={name}
         onChange={(e) => {
           setName(e.target.value);
@@ -148,7 +151,14 @@ function ReviewPanel({ item, onResolved }: { item: SubmissionItem; onResolved: (
       <TermsInput value={terms} onChange={setTerms} disabled={busy} />
 
       <label htmlFor="rv-desc">Description</label>
-      <textarea id="rv-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} disabled={busy} />
+      <textarea
+        id="rv-desc"
+        rows={3}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        maxLength={1000}
+        disabled={busy}
+      />
 
       {error && (
         <p className="error" role="alert">
@@ -157,7 +167,7 @@ function ReviewPanel({ item, onResolved }: { item: SubmissionItem; onResolved: (
       )}
       <div className="row">
         <button className="btn btn-primary" disabled={!nameOk || !pack || busy} onClick={() => approve.mutate()}>
-          {approve.isPending ? 'Approving…' : 'Approve'}
+          {approve.isPending ? "Approving…" : "Approve"}
         </button>
         {confirmReject ? (
           <>
