@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import cors from "cors";
 import express, { type Express } from "express";
@@ -135,10 +135,15 @@ export function createApp(deps: AppDeps): Express {
   // ---- bundled admin UI (production image) ----
   const indexHtml = join(config.frontendDir, "index.html");
   if (existsSync(indexHtml)) {
+    // Read once, so this public fallback never touches the disk however often it is hit. The image's
+    // frontend can't change while the server runs; locally, restart after rebuilding the frontend.
+    const indexPage = readFileSync(indexHtml);
     app.use(express.static(config.frontendDir, { index: false, maxAge: "1h" }));
     app.get("/{*splat}", (req, res, next) => {
       if (req.path.startsWith("/api/") || req.path.startsWith("/media-files/")) return next();
-      res.sendFile(indexHtml);
+      // Revalidated every time (the ETag makes that cheap), so a new release's page is picked up at once.
+      res.setHeader("Cache-Control", "no-cache");
+      res.type("html").send(indexPage);
     });
   }
 

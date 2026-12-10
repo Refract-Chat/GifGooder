@@ -1,4 +1,6 @@
-import { readdir } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { SignJWT } from "jose";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -203,5 +205,55 @@ describe("media API", () => {
     await upload();
     await upload("bad name");
     expect(await readdir(env.store.uploadsDir)).toEqual([]);
+  });
+});
+
+describe("admin rate limits (per token)", () => {
+  it("allows 60 uploads a minute per token, then answers 429 in the usual error shape", async () => {
+    // No file attached: each one fails validation after the limiter has counted it, which is quick.
+    for (let i = 0; i < 60; i++) await api().post("/api/v1/media").set(auth(admin)).expect(400);
+    const res = await api().post("/api/v1/media").set(auth(admin)).expect(429);
+    expect(res.body.error.code).toBe("rate_limited");
+    expect(res.headers["retry-after"]).toBeDefined();
+    expect(res.headers["ratelimit"]).toBeDefined();
+    // Replacing a file shares the budget; another token has its own.
+    await api().put("/api/v1/media/3b241101-e2bb-4255-8caf-4136c566a962/file").set(auth(admin)).expect(429);
+    await api()
+      .post("/api/v1/media")
+      .set(auth(await env.token("admin")))
+      .expect(400);
+  });
+
+  it("allows 10 library imports and exports a minute per token, together", async () => {
+    for (let i = 0; i < 9; i++) await api().get("/api/v1/library/export").set(auth(admin)).expect(200);
+    await api().post("/api/v1/library/import").set(auth(admin)).expect(400); // the 10th: no file
+    const res = await api().get("/api/v1/library/export").set(auth(admin)).expect(429);
+    expect(res.body.error.code).toBe("rate_limited");
+  });
+
+  it("doesn't count requests the role check refuses", async () => {
+    for (let i = 0; i < 12; i++) await api().get("/api/v1/library/export").set(auth(user)).expect(403);
+    await api().get("/api/v1/library/export").set(auth(admin)).expect(200);
+  });
+});
+
+describe("bundled admin UI", () => {
+  it("serves index.html from memory for app paths, never for API or media paths", async () => {
+    const ui = await mkdtemp(join(tmpdir(), "gifgooder-ui-"));
+    await writeFile(join(ui, "index.html"), "<!doctype html><title>gifgooder-test-ui</title>");
+    const withUi = await createEnv({ env: { FRONTEND_DIR: ui } });
+    try {
+      await rm(join(ui, "index.html")); // read at startup, so serving doesn't need the file any more
+      const page = await request(withUi.app).get("/admin/review").expect(200);
+      expect(page.headers["content-type"]).toMatch(/^text\/html/);
+      expect(page.headers["cache-control"]).toBe("no-cache");
+      expect(page.text).toContain("gifgooder-test-ui");
+      const apiRes = await request(withUi.app).get("/api/v1/nothing").expect(401);
+      expect(apiRes.body.error.code).toBe("unauthorized");
+      await request(withUi.app).get("/media-files/default/nothing.webp").expect(404);
+    } finally {
+      await withUi.cleanup();
+      await rm(ui, { recursive: true, force: true });
+    }
   });
 });

@@ -1,6 +1,37 @@
 import type { RequestHandler } from "express";
+import type { Options } from "express-rate-limit";
 import { TooManyRequestsError } from "./errors.js";
 import { KEYS, type RedisClient } from "./redis.js";
+
+/**
+ * Per-token budgets for the admin operations that do heavy work: decoding and transcoding an image,
+ * or reading and writing a whole library zip. They bound what one token (a leaked one, or a runaway
+ * script) can make the server do; bulk loading belongs in a library import, not thousands of uploads.
+ */
+export const ADMIN_LIMITS = {
+  /** POST /media and PUT /media/:guid/file. */
+  uploadsPerMinute: 60,
+  /** POST /library/import and GET /library/export, together. */
+  libraryZipsPerMinute: 10,
+} as const;
+
+/**
+ * Options for express-rate-limit: at most `limit` requests a minute per token, counted in memory
+ * (one instance, like the search index). For routes behind `authenticate`, after the role check.
+ * Over the limit is a 429 in the API's usual error shape, with Retry-After and RateLimit headers.
+ */
+export function perTokenPerMinute(limit: number, what: string): Partial<Options> {
+  return {
+    windowMs: 60_000,
+    limit,
+    keyGenerator: (req) => req.auth?.jti ?? "",
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    // Keyed by token, not by address, so the checks on how the client IP is derived don't apply.
+    validate: { ip: false, trustProxy: false, xForwardedForHeader: false, forwardedHeader: false },
+    handler: (_req, _res, next) => next(new TooManyRequestsError(`Too many ${what} with this token. Try again in a minute.`)),
+  };
+}
 
 export interface RateLimitOptions {
   /** Namespaces the counters, e.g. "submit". */

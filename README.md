@@ -173,6 +173,8 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>`. Errors are `{"error":
 | `POST /library/import[?overwrite=true]`                                  | admin      | Multipart `file` (zip). Returns `{imported, replaced, skipped[], packsCreated}`.                                                                                                                                                                                                                                                |
 | `GET /media-files/:pack/:name.webp`                                      | **public** | An approved image. `:name.thumb.webp` is a small still. The flat `/media-files/:name.webp` form serves the default pack.                                                                                                                                                                                                        |
 
+The admin operations that do heavy work are rate limited per token: 60 image uploads a minute (`POST /media` and `PUT /media/:guid/file` together), and 10 library imports and exports a minute (together). Over the limit is a `429` with `Retry-After`. Load many images through a library import rather than one upload each. Search and the other reads have no limit, and media files are served directly.
+
 ```bash
 TOKEN=$(cd backend && yarn -s token:issue --role user --sub my-server)
 curl -s "http://localhost:3000/api/v1/search?q=facepalm&limit=5" -H "Authorization: Bearer $TOKEN"
@@ -254,7 +256,7 @@ Read from the environment. For local development the backend also reads `backend
 
 Every mutation goes through `Catalog` ([backend/src/catalog/catalog.ts](backend/src/catalog/catalog.ts)), which writes disk first, then the Redis cache, then the search index, serialised by a single library lock. The search index ([searchIndex.ts](backend/src/catalog/searchIndex.ts)) and transcoder ([transcode.ts](backend/src/catalog/transcode.ts)) sit behind small interfaces, so swapping MiniSearch for Meilisearch/RediSearch, or adding ffmpeg for mp4/webm input, doesn't touch the routes.
 
-Known limits of this MVP: single instance only (the search index is in-process and locks are in-memory); image input only (GIF, WebP, PNG, JPEG); no media rename (delete and re-add); an export that races a delete of the same item can truncate; no per-token rate limiting, so a server submitting on behalf of many users shares one IP's hourly budget.
+Known limits of this MVP: single instance only (the search index is in-process and locks are in-memory); image input only (GIF, WebP, PNG, JPEG); no media rename (delete and re-add); an export that races a delete of the same item can truncate; public submissions are limited per IP rather than per token, so a server submitting on behalf of many users shares one IP's hourly budget; the admin rate limits are counted in memory, so a restart resets them.
 
 ## License
 

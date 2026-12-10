@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { requireRole } from "../auth/middleware.js";
 import type { Catalog } from "../catalog/catalog.js";
@@ -10,6 +11,7 @@ import { exportQuery } from "../catalog/schema.js";
 import { ValidationError } from "../errors.js";
 import { parse } from "../http.js";
 import { stageLibraryFromZip, type ImportLimits } from "../library/importLibrary.js";
+import { ADMIN_LIMITS, perTokenPerMinute } from "../ratelimit.js";
 
 /** Applied per route (before any body parsing) so unknown paths still 404 for non-admins. */
 const admin = requireRole("admin");
@@ -33,10 +35,12 @@ export function libraryRoutes(deps: LibraryRouteDeps): Router {
     }),
     limits: { fileSize: deps.maxImportBytes, files: 1, fields: 5 },
   });
+  // One budget for imports and exports; before multer, so a request over it is refused unread.
+  const zipLimit = rateLimit(perTokenPerMinute(ADMIN_LIMITS.libraryZipsPerMinute, "library imports and exports"));
 
   const r = Router();
 
-  r.post("/library/import", admin, upload.single("file"), async (req, res) => {
+  r.post("/library/import", admin, zipLimit, upload.single("file"), async (req, res) => {
     const file = req.file;
     if (!file) throw new ValidationError('Multipart field "file" is required');
     const overwrite = req.query.overwrite === "true";
@@ -53,7 +57,7 @@ export function libraryRoutes(deps: LibraryRouteDeps): Router {
     res.status(201).json(result);
   });
 
-  r.get("/library/export", admin, async (req, res) => {
+  r.get("/library/export", admin, zipLimit, async (req, res) => {
     const { pack } = parse(exportQuery, req.query);
     const zip = await catalog.exportLibrary(pack);
     const stamp = new Date().toISOString().slice(0, 10);
